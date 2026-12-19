@@ -20,9 +20,20 @@ meter{width:68px;height:17px}meter::-webkit-meter-bar{background:#355955;border:
 #finish section{border-radius:28px;border:4px solid #fff3ca;text-align:center;background:#164442;padding:24px;box-shadow:0 8px #062828}
 #finish h1{color:#ffda67;margin:0}#retry{position:static;background:#ffca39;color:#472710;padding:10px 25px}
 @media(orientation:landscape){#near{bottom:13%}}
+
+#actions{position:absolute;bottom:calc(4% + env(safe-area-inset-bottom));right:3%;width:min(55%,268px);display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+#actions button{position:static;margin:0;grid-column:span 2;border-radius:18px;width:auto;height:clamp(48px,7.3vh,67px);font-size:clamp(14px,4vw,18px);padding:0;border:2px solid #fffbd2}
+#actions #run,#actions #jump{grid-column:span 3;font-size:18px}
+#actions .waiting{background:#414647;color:#ffc887;font-size:13px}
+#ram{background:#b83d1b}#kick{background:#854493}#moo{background:#21659b}
+#rage{top:calc(max(14px,env(safe-area-inset-top)) + 69px);left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#cd3d14 var(--power),#14393d var(--power));font-size:14px;padding:7px 12px;white-space:nowrap}
+#rage.ready{border-color:#ffdf57;box-shadow:0 0 15px #ffa200}
+#near{bottom:max(23%,calc(116px + 5% + env(safe-area-inset-bottom)))}
+@media(max-width:355px){div:has(> #total){top:30px!important;left:51%!important;font-size:11px!important;padding:2px!important}#hud{left:1%;padding:6px}#stats{right:1%;min-width:83px}#rage{left:45%}}
+@media(orientation:landscape){#actions{width:31%}#actions button{height:clamp(43px,12vh,62px);font-size:15px}#near{bottom:12%;left:43%;font-size:12px}#rage{top:84px;left:13%}#note{top:30%}#help{font-size:12px}#stick{left:3%}}
 </style>
 <div id=hud>♥<meter aria-label="স্বাস্থ্য" max=100 value=100></meter>⚡<meter id=energy aria-label="শক্তি" max=100 value=100></meter></div><div id=stats><b id=count>◎ ০/৫</b> · <span id=clock>০:০০</span><br><span id=pace></span></div><button id=full aria-label="পুরো স্ক্রিন">⛶</button><div style="white-space:nowrap;position:absolute;top:max(24px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#123a3bc9;border-radius:18px;padding:4px 6px;pointer-events:none;font-size:14px">বাক্স <b id=total>০</b>/৮</div><div id=pointer hidden></div><button id=reset aria-label="আবার শুরু">↻</button><button id=pause aria-label="বিরতি">❚❚</button>
 <div id=note>লালুর হাট</div>
-<div id=stick><div id=knob></div></div><button id=run>দৌড়</button><button id=jump>লাফ</button>
-<div id=help>WASD / ↑↓←→ চলাফেরা　 Shift দৌড়　 Space লাফ　 মাউস টেনে ক্যামেরা ঘোরাও</div>
+<div id=stick><div id=knob></div></div><button id=rage>পাগলা ০%</button><div id=actions><button id=ram>গুঁতা</button><button id=kick>লাথি</button><button id=moo>হাম্বা</button><button id=run>দৌড়</button><button id=jump>লাফ</button></div>
+<div id=help>WASD / ↑↓←→ চলাফেরা　 Shift দৌড়　 Space লাফ　 F গুঁতা · K লাথি · H হাম্বা · R পাগলা</div>
 <div id=near></div><div id=finish hidden><section><h1 id=outcome></h1><p id=summary></p><button id=retry>আবার খেলো</button></section></div><script>

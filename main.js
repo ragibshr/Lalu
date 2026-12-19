@@ -294,7 +294,7 @@ function restore(){
  $('total').textContent='০'
 }
 function smash(a){
- a.down=true;impact=.22;broken++;$('total').textContent=bn(broken)
+ a.down=true;impact=.22;broken++;charge(25);$('total').textContent=bn(broken)
  note('বাক্স ভাঙল!  +১',1)
  for(let node of a.o.children)if(node!==a.base){
  let push=3+rand()*6
@@ -318,7 +318,7 @@ function collisions(dt){
  let nx=dx-clamp(dx,-a.w,a.w),nz=dz-clamp(dz,-a.d,a.d),dist=Math.hypot(nx,nz)
  if(dist>=1.09)continue
  if(last>=a.h-.001||pos.y>=a.h){ground=a.h;continue}
- if(!a.hay&&speed>5.5){smash(a);speed*=.8;continue}
+ if(!a.hay&&(wild||speed>5.5)){smash(a);speed*=.8;continue}
  if(dist>0){pos.x+=nx*(1.09-dist)/dist;pos.z+=nz*(1.09-dist)/dist}
  else pos.z=a.z+(dz<0?-1:1)*(a.d+1.09)
  stop=true
@@ -394,7 +394,95 @@ function routes(){
  for(let k of [j-1,j+1,j-N,j+N])if(nav[k]===30000&&Math.abs(k%N-j%N)<=1){nav[k]=nav[j]+1;queue[end++]=k}
  }
 }
+const skills=['ram','kick','moo'],labels=['গুঁতা','লাথি','হাম্বা'],waits=[3,5,10]
+let cooldown=[0,0,0],fury=0,wild=0,attack=-1,life=0,ac
+const wave=mesh(scene,new T.RingGeometry(.95,1,64),gold)
+wave.rotation.x=-PI/2;wave.material.transparent=true;wave.visible=false
+const aura=mesh(bull,new T.TorusGeometry(1.66,.056,6,48),0xff6a00,0,.14,0)
+aura.rotation.x=PI/2;aura.visible=false;aura.material.emissive.set(0xff4400)
+function sound(k){
+ try{
+ ac??=new AudioContext();ac.resume()
+ const now=ac.currentTime
+ for(let j=1;j<=3;j++){
+ let osc=ac.createOscillator(),gain=ac.createGain(),dur=[.24,.19,1.12,.66][k]
+ osc.type=k===2?'sawtooth':'triangle'
+ osc.frequency.setValueAtTime([190,285,92,125][k]*j,now)
+ osc.frequency.exponentialRampToValueAtTime((k===2?153:k===3?300:85)*j,now+dur*.29)
+ osc.frequency.exponentialRampToValueAtTime((k===2?82:k===3?500:40)*j,now+dur)
+ gain.gain.setValueAtTime(.001,now);gain.gain.linearRampToValueAtTime(.085/j,now+.03)
+ gain.gain.exponentialRampToValueAtTime(.001,now+dur)
+ let low=ac.createBiquadFilter();low.frequency.value=650
+ osc.connect(low).connect(gain).connect(ac.destination);osc.start();osc.stop(now+dur)
+ }
+ }catch{}
+}
+function charge(n){if(!wild)fury=Math.min(100,fury+n)}
+function resetPowers(){
+ cooldown.fill(0);wild=life=fury=0;attack=-1
+ for(let o of crowd){o.stun=0;o.root.rotation.x=0;o.root.position.y=0}
+ wave.visible=aura.visible=false
+}
+function repel(o,k){
+ let dx=o.root.position.x-pos.x,dz=o.root.position.z-pos.z,d=Math.hypot(dx,dz)||.001
+ let front=(dx*sin(angle)-dz*cos(angle))/d
+ if(d>[3.95,3.55,7,2.45][k]||(k===0&&front<.16)||(k===1&&front>-.16))return false
+ if(k!==2)for(let j=1;j<6;j++)if(shops.some(a=>Math.abs(pos.x+dx*j/6-a.x)<a.w&&Math.abs(pos.z+dz*j/6-a.z)<a.d))return false
+ o.stun=k===2?2.5:1.45;o.span=o.stun;o.scared=k===2
+ o.px=dx/d;o.pz=dz/d
+ charge(12);return true
+}
+function activate(k){
+ if(frozen||finished||wild&&k===3)return
+ if(k===3){
+ if(fury<100){note('বাক্স ভাঙো, গেট পার হও বা ধাওয়া ঠেকাও',1.5);return}
+ wild=8;fury=caught=0;stamina=100;cooldown.fill(0);sound(3);note('পাগলা মোড! ৮ সেকেন্ড',1.4);return
+ }
+ if(cooldown[k]||life>.25)return
+ timer=timer||.001;attack=k;life=.59;cooldown[k]=waits[k];sound(k)
+ let hits=0
+ for(let o of crowd)if(repel(o,k))hits++
+ if(k!==2){
+ for(let a of obstacles)if(!a.down&&!a.hay){
+ let x=a.x-pos.x,z=a.z-pos.z
+ if(Math.hypot(x,z)<3.9&&(x*sin(angle)-z*cos(angle))*(k?-1:1)>1)smash(a)
+ }
+ impact=.17
+ }
+ if(hits)caught=0
+ note(labels[k]+(hits?' • '+bn(hits)+' জন সরে গেল!':'!'),.83)
+ wave.position.set(pos.x,pos.y+.22,pos.z)
+}
+;[...skills,'rage'].forEach((id,i)=>$(id).onclick=()=>activate(i))
+addEventListener('keydown',e=>{let k=['KeyF','KeyK','KeyH','KeyR'].indexOf(e.code);if(!e.repeat&&k>=0)activate(k)})
+function powers(dt){
+ wild=Math.max(0,wild-dt);life=Math.max(0,life-dt)
+ for(let k=0;k<3;k++){
+ cooldown[k]=Math.max(0,cooldown[k]-dt)
+ let el=$(skills[k]),t=cooldown[k],s=t?labels[k]+' '+bn(Math.ceil(t)):labels[k]
+ if(el.textContent!==s)el.textContent=s
+ el.classList.toggle('waiting',t>0)
+ }
+ let bar=$('rage')
+ bar.textContent=wild?'🔥 '+bn(Math.ceil(wild))+' সে':'পাগলা '+bn(fury)+'%'
+ bar.style.setProperty('--power',(wild?wild*12.5:fury)+'%')
+ bar.classList.toggle('ready',fury===100||wild>0)
+ aura.visible=wild>0
+ for(let eye of eyes)eye.children[1].material.emissive.set(wild?0xff1700:0)
+ if(wild)for(let o of crowd)if(!o.stun)repel(o,3)
+ let t=1-life/.59,bend=sin(PI*t)
+ wave.visible=life>0&&attack===2
+ if(wave.visible){wave.scale.setScalar(1+6*t);wave.material.opacity=1-t}
+ if(life&&attack===0){head.rotation.z-=.87*bend;body.rotation.z-=.12*bend}
+ if(life&&attack===1){
+ body.rotation.z-=.22*bend;body.position.y+=.18*bend
+ for(let {a,leg,lower,foot} of legs)if(a<0){leg.rotation.z=-1.68*bend;lower.rotation.z=-.24*bend;foot.rotation.z=.37*bend}
+ }
+ if(life&&attack===2)head.rotation.z+=.45*bend
+}
+
 function resetCrowd(){
+ resetPowers()
  last=-1;finished=false;caught=0
  $('finish').hidden=true;$('near').textContent='পাঁচটি গেট পার হয়ে পালাও'
  crowd.forEach(({root},i)=>{let [x,z]=spawns[i];root.position.set(x,0,z);root.rotation.y=Math.atan2(-x,4-z)})
@@ -412,6 +500,17 @@ function chase(dt){
  let closest=99,who=0
  crowd.forEach(({root,limbs,torso,pace},i)=>{
  let p=root.position,x=p.x,z=p.z,j=cell(x,z),dist=Math.hypot(x-pos.x,z-pos.z)
+ let o=crowd[i]
+ if(o.stun>0){
+ o.stun=Math.max(0,o.stun-dt)
+ let t=o.span-o.stun,hop=o.scared?0:Math.max(0,Math.sin(Math.min(1,t/.52)*PI))
+ let length=(o.scared?3.3:Math.max(0,13-21*t))*dt
+ if(free(x+o.px*length,z))p.x+=o.px*length
+ if(free(p.x,z+o.pz*length))p.z+=o.pz*length
+ p.y=hop*.71;root.rotation.x=-hop*.68;root.rotation.y=Math.atan2(o.px,o.pz)+(o.scared?0:PI)
+ for(let {arm,leg,s} of limbs){arm.rotation.x=-2.36;leg.rotation.x=s*.77*sin(t*15)}
+ return
+ }
  let tx=pos.x,tz=pos.z,rank=Infinity
  if(dist>1.48){
  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
@@ -440,13 +539,13 @@ function chase(dt){
  for(let {leg,arm,s} of limbs){leg.rotation.x=s*swing;arm.rotation.x=dist<2.3?-1.3:-s*swing-.31}
  if(dist<closest){closest=dist;who=i}
  })
- let grabbing=closest<1.87&&pos.y<.64
+ let grabbing=!wild&&closest<1.87&&pos.y<.64
  caught=clamp(caught+dt*(grabbing?.68:-1.05),0,1)
  let n=$('near'),q=crowd[who].root.position
  let bearing=Math.atan2(q.x-pos.x,pos.z-q.z)-yaw
  let arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(bearing*4/PI)%8+8)%8]
  n.style.background=caught?'#ad2925':closest<5?'#964511':'#103936e8'
- n.textContent=caught?'পালাও! ধরা পড়ছ '+bn(Math.floor(100*caught))+'%':arrow+' '+(who?'জনতা':'মালিক')+' • '+bn(Math.round(closest))+' মি'
+ n.textContent=closest===99?'ধাওয়া থেমেছে!':caught?'পালাও! ধরা পড়ছ '+bn(Math.floor(100*caught))+'%':arrow+' '+(who?'জনতা':'মালিক')+' • '+bn(Math.round(closest))+' মি'
  if(caught>=1)endGame(false)
 }
 $('retry').onclick=()=>$('reset').onclick()
@@ -474,10 +573,10 @@ function step(dt){
  if(stamina<=0)tired=true
  if(stamina>=30)tired=false
  let sprint=fast&&!tired
- stamina=clamp(stamina+dt*(sprint?-8:12),0,100);$('energy').value=stamina
+ stamina=clamp(stamina+dt*(wild?18:sprint?-8:12),0,100);$('energy').value=stamina
  if(m<=.1)anchor=null
  if(m>.1){anchor??=yaw;let diff=Math.atan2(x,y)+anchor-angle;angle+=clamp(Math.atan2(sin(diff),cos(diff)),-8*dt,8*dt)}
- let wanted=(m>.1?m:fast?1:0)*(sprint?10:3.4)
+ let wanted=(m>.1?m:fast?1:0)*(wild?14:sprint?10:3.4)
  speed+=clamp(wanted-speed,-30*dt,19*dt)
  pos.x=clamp(pos.x+sin(angle)*speed*dt,-29.5,29.5);pos.z=clamp(pos.z-cos(angle)*speed*dt,-29.5,29.5)
  marketStep();collisions(dt)
@@ -487,7 +586,7 @@ function step(dt){
  pose(time,mode)
  if(pos.y>ground){body.rotation.z=vy*.023;for(let {leg,lower,a} of legs){leg.rotation.z=.4*a;lower.rotation.z=-a*.98}}
  $('pace').textContent=pos.y>ground?'লাফ':['স্থির','হাঁটা','দৌড়'][mode]
- manual-=dt
+ powers(dt);manual-=dt
  if(drag===null&&manual<=0){
  let delta=Math.atan2(sin(angle-yaw),cos(angle-yaw))
  yaw+=clamp(delta*(1-Math.exp(-dt*4)),-3*dt,3*dt)
@@ -515,6 +614,6 @@ function step(dt){
  
  for(let g of gates)if(g.visible){let dx=g.position.x-pos.x,dz=g.position.z-pos.z
  g.rotation.y=-yaw
- if(Math.hypot(dx,dz)<1.65){g.visible=false;note('সাবাশ লালু!',1);score()}}
+ if(Math.hypot(dx,dz)<1.65){g.visible=false;charge(25);note('সাবাশ লালু!',1);score()}}
 }
 r.setAnimationLoop(ms=>{let dt=Math.min(.065,(ms-prev)/1000);prev=ms;if(!frozen){step(dt);chase(dt)}r.render(scene,c)})
