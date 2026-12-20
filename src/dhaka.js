@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { group, mesh, box, blob, oval, line, compact, sign, rand } from './util.js'
+import { cow } from './haat.js'
 const { sin, cos, PI } = Math
 
 // A narrow Dhaka galli: road toward -z, buildings from |x| = EDGE outward.
@@ -13,35 +14,78 @@ function canvasTex(w, h, draw, rx, ry) {
   t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8
   return t
 }
-export function makeGround(scene) {
-  const g = new T.Group(); scene.add(g)
-  const road = canvasTex(256, 512, (c, w, h) => {
+// One road material per area; every chunk carries its own road plane so areas can change.
+const specks = (c, w, h, cols, n, sz = 2) => { for (let i = 0; i < n; i++) { c.fillStyle = cols[i % cols.length]; c.globalAlpha = .55; c.fillRect(Math.random() * w, Math.random() * h, sz, sz) } c.globalAlpha = 1 }
+const roadDraw = {
+  galli(c, w, h) {
     c.fillStyle = '#a9a095'; c.fillRect(0, 0, w, h)
-    // patched concrete slabs
     for (let i = 0; i < 40; i++) { c.fillStyle = ['#9d948a', '#b4ab9f', '#8f877d', '#b9ae98'][i % 4]; c.fillRect(Math.random() * w, Math.random() * h, 20 + Math.random() * 70, 20 + Math.random() * 90) }
-    for (let i = 0; i < 700; i++) { c.fillStyle = ['#7d766e', '#c2b9ad', '#8a7f72'][i % 3]; c.globalAlpha = .5; c.fillRect(Math.random() * w, Math.random() * h, 2, 2) }
+    specks(c, w, h, ['#7d766e', '#c2b9ad', '#8a7f72'], 700)
     c.globalAlpha = .6; c.strokeStyle = '#6e675f'; c.lineWidth = 2
-    for (let i = 0; i < 9; i++) { c.beginPath(); let x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (Math.random() - .5) * 30; y += Math.random() * 25; c.lineTo(x, y) } c.stroke() } // cracks
+    for (let i = 0; i < 9; i++) { c.beginPath(); let x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (Math.random() - .5) * 30; y += Math.random() * 25; c.lineTo(x, y) } c.stroke() }
     c.globalAlpha = .45; c.fillStyle = '#5f5850'
-    for (const x of [1 / 3, 2 / 3]) c.fillRect(x * w - 2, 0, 4, h) // slab joints mark the lanes
+    for (const x of [1 / 3, 2 / 3]) c.fillRect(x * w - 2, 0, 4, h)
     for (let y = 0; y < h; y += 64) c.fillRect(0, y, w, 3)
     c.globalAlpha = 1
-    c.fillStyle = '#3f3b37'; c.fillRect(0, 0, 18, h); c.fillRect(w - 18, 0, 18, h) // open drains
-    c.fillStyle = '#7b736a'; for (let y = 0; y < h; y += 32) { c.fillRect(0, y, 18, 22); c.fillRect(w - 18, y + 10, 18, 22) } // drain slabs
-  }, 1, 160 / TILE)
-  const roadMesh = new T.Mesh(new T.PlaneGeometry(ROAD_W + 1.4, 160), new T.MeshStandardMaterial({ map: road, roughness: .95 }))
-  roadMesh.rotation.x = -PI / 2; roadMesh.position.set(0, 0, -60); g.add(roadMesh)
-  return g
+    c.fillStyle = '#3f3b37'; c.fillRect(0, 0, 18, h); c.fillRect(w - 18, 0, 18, h)
+    c.fillStyle = '#7b736a'; for (let y = 0; y < h; y += 32) { c.fillRect(0, y, 18, 22); c.fillRect(w - 18, y + 10, 18, 22) }
+  },
+  haat(c, w, h) {
+    c.fillStyle = '#c99a5e'; c.fillRect(0, 0, w, h)
+    specks(c, w, h, ['#b8864a', '#dcae72', '#a87a42'], 900, 3)
+    c.strokeStyle = '#f0c95a'; c.lineWidth = 2; c.globalAlpha = .8
+    for (let i = 0; i < 160; i++) { const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); c.stroke() } // straw
+    c.globalAlpha = .35; c.fillStyle = '#7a5530'; for (const x of [1 / 3, 2 / 3]) c.fillRect(x * w - 10, 0, 20, h)
+    c.globalAlpha = 1
+  },
+  ghat(c, w, h) {
+    c.fillStyle = '#8f8a84'; c.fillRect(0, 0, w, h)
+    for (let y = 0; y < h; y += 32) for (let x = (y / 32 % 2) * 21; x < w; x += 42) { c.fillStyle = ['#9a948d', '#86807a', '#a39d95'][(x + y) % 3]; c.fillRect(x + 1, y + 1, 40, 30) } // stone blocks
+    specks(c, w, h, ['#6e6963', '#b0aaa2'], 500)
+    c.globalAlpha = .5; c.fillStyle = '#5a5550'; for (const x of [1 / 3, 2 / 3]) c.fillRect(x * w - 2, 0, 4, h); c.globalAlpha = 1
+  },
+  highway(c, w, h) {
+    c.fillStyle = '#4a4a4f'; c.fillRect(0, 0, w, h)
+    specks(c, w, h, ['#3e3e43', '#5a5a60', '#55555b'], 1200)
+    c.fillStyle = '#f2f2f2'; c.fillRect(8, 0, 6, h); c.fillRect(w - 14, 0, 6, h)
+    c.fillStyle = '#ffd23c'; for (const x of [1 / 3, 2 / 3]) for (let y = 0; y < h; y += 128) c.fillRect(x * w - 3, y + 20, 6, 70)
+    c.fillStyle = '#7a6a50'; c.fillRect(0, 0, 8, h); c.fillRect(w - 8, 0, 8, h)
+  }
+}
+const sideDraw = {
+  haat(c, w, h) { c.fillStyle = '#c4935a'; c.fillRect(0, 0, w, h); specks(c, w, h, ['#b8864a', '#d8a868', '#e2c27a'], 700, 4) },
+  highway(c, w, h) { c.fillStyle = '#6fb24a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { c.fillStyle = y % 64 ? '#62a640' : '#7cc054'; c.fillRect(0, y, w, 28) } specks(c, w, h, ['#4f8f32', '#9fd56a'], 600, 3) }, // rice paddies
+  ghat(c, w, h) { c.fillStyle = '#8f8a84'; c.fillRect(0, 0, w, h); specks(c, w, h, ['#6e6963', '#b0aaa2'], 500, 3) },
+  galli(c, w, h) { c.fillStyle = '#9a9188'; c.fillRect(0, 0, w, h) }
+}
+const mats = {}
+function mat(kind, draw, rx, ry) {
+  return mats[kind] ??= new T.MeshStandardMaterial({ map: canvasTex(256, 512, draw, rx, ry), roughness: .95 })
+}
+// side: 1 or -1 builds the road (once, from the right-hand chunk) and that side's ground; 0 builds both sides
+export function roadPlane(p, biome, z0, len, side = 0) {
+  if (side >= 0) {
+    const m = new T.Mesh(new T.PlaneGeometry(ROAD_W + 1.4, len), mat('r' + biome, roadDraw[biome], 1, len / TILE))
+    m.rotation.x = -PI / 2; m.position.set(0, 0, z0 - len / 2); m.userData.keep = true; p.add(m)
+  }
+  for (const s of side ? [side] : [-1, 1]) {
+    if (biome === 'ghat' && s < 0) continue // the river is there
+    const g = new T.Mesh(new T.PlaneGeometry(60, len), mat('s' + biome, sideDraw[biome], 6, len / TILE))
+    g.rotation.x = -PI / 2; g.position.set(s * (ROAD_W / 2 + .7 + 30), -.03, z0 - len / 2); g.userData.keep = true; p.add(g)
+  }
 }
 
-// Far skyline at the end of the galli, riding with the camera.
-export function makeSky(scene) {
+// Far scenery at the end of the road, one per area, riding with the camera.
+export function makeSky(scene, biome) {
   const g = new T.Group(); scene.add(g)
-  for (let i = 0; i < 26; i++) {
+  if (biome === 'highway' || biome === 'ghat') {
+    for (let i = 0; i < 22; i++) { const a = (i / 22 - .5) * 2.6; blob(g, [0x6da58b, 0x7fb38f, 0x5e9a80][i % 3], sin(a) * 140, -2, -cos(a) * 140, 16 + rand() * 10, 6 + rand() * 9, 10) }
+    if (biome === 'ghat') for (let i = 0; i < 8; i++) box(g, 0xd6d0c4, -90 + i * 25, 6, -150, 8, 12 + rand() * 20, 6)
+  } else for (let i = 0; i < 26; i++) {
     const x = (i - 13) * 7 + rand() * 3, h = 12 + rand() * 30
     box(g, [0xcab8a0, 0xbfae98, 0xd6c4ab, 0xb3a28d][i % 4], x, h / 2 - 2, -150 - rand() * 20, 6 + rand() * 4, h, 6)
   }
-  for (let i = 0; i < 6; i++) blob(g, 0xfff3e0, rand() * 160 - 80, 40 + rand() * 12, -140, 9, 2, 3)
+  for (let i = 0; i < 6; i++) blob(g, 0xffffff, rand() * 160 - 80, 40 + rand() * 12, -140, 9, 2, 3)
   compact(g)
   return g
 }
@@ -143,7 +187,7 @@ function eidLights(p, z) {
   const m = q.children[0]; m.material = new T.MeshBasicMaterial({ vertexColors: true }); m.userData.keep = true; q.userData.keep = true
   return q
 }
-export function makeChunk(s, k) {
+function galliChunk(s, k) {
   const root = new T.Group(), p = group(root), b = group(root)
   let zc = 0
   while (zc > -CHUNK + 2) {
@@ -162,7 +206,102 @@ export function makeChunk(s, k) {
   if (k % 3 === 1) for (let i = 0; i < 3; i++) mesh(p, new T.CylinderGeometry(.25, .22, .7, 8), [0x2b7de0, 0x3b9b47, 0xd8542a][i], s * (EDGE - .5), .35, -20 - i * .6) // drums/bins
   if (k % 3 === 2) { box(p, 0x6b4a2e, s * (EDGE - .6), .5, -8, .8, 1, .8); box(p, 0x6b4a2e, s * (EDGE - .6), 1.3, -8.2, .7, .6, .7) } // sacks/crates
   compact(p)
+  roadPlane(root, 'galli', 0, CHUNK, s)
   return root
+}
+
+// ---------- গরুর হাট: bamboo pens with cows, tarpaulin tents, price boards ----------
+const tarp = [0x2a6fd6, 0xff8a1f, 0xe8302e, 0x23b58a, 0xffd23c]
+const prices = ['দাম: ৮০,০০০', 'দাম: ১,২০,০০০', 'দাম: ৫৫,০০০', 'লাল গরু: ২ লাখ', 'হাসিল ঘর', 'ইজারাদার অফিস', 'পশুর ডাক্তার']
+let priceIdx = 0
+function haatChunk(s, k) {
+  const root = new T.Group(), p = group(root)
+  for (let j = 0; j < 2; j++) {
+    const zc = -6 - j * 15, xc = s * (EDGE + 4)
+    // tent: four bamboo poles and a striped tarp
+    for (const a of [-1, 1]) for (const b of [-1, 1]) box(p, 0xd59441, xc + a * 3.2, 1.8, zc + b * 4.5, .14, 3.6, .14)
+    for (let i = 0; i < 6; i++) box(p, i % 2 ? tarp[(k + j) % 5] : 0xf6f0e0, xc, 3.65 + (i === 2 || i === 3 ? .25 : 0), zc - 3.75 + i * 1.5, 6.8, .08, 1.5)
+    // tethering rail
+    box(p, 0xd59441, xc - s * 2.6, .9, zc, .1, .1, 9)
+    blob(p, 0xf0c24a, xc + s * 2.2, .3, zc + 3, .9, .35, .7)
+  }
+  if (s > 0 && k % 2) { box(p, 0x4a4a4f, s * (EDGE + 1.2), .6, -24, 1.2, 1.2, 1.6); mesh(p, new T.CylinderGeometry(.08, .08, .8, 6), 0x222222, s * (EDGE + 1.2), 1.5, -24) } // generator
+  for (let i = 0; i < 3; i++) mesh(p, new T.ConeGeometry(.08, .35, 4), 0xf0c95a, s * (EDGE + rand() * 10), .15, -rand() * CHUNK)
+  compact(p)
+  for (let j = 0; j < 2; j++) {
+    const zc = -6 - j * 15, xc = s * (EDGE + 4)
+    for (let c = 0; c < 2; c++) cow(root, xc - s * 1.2, zc - 2 + c * 4, [0x6f3422, 0xe6c58f, 0x2a2522, 0xffefd7, 0x8a4a2a][(k + j + c) % 5], .8 + (c * .1))
+    const b = sign(root, prices[priceIdx++ % prices.length], '#a22a22', xc - s * 3.2, 2.2, zc + 3.5, 1.7, .45); b.rotation.y = -s * PI / 2
+  }
+  if (k % 3 === 0) { const ban = sign(root, 'গাবতলী পশুর হাট', '#0b6b3a', s * (EDGE + .3), 3.4, -15, 4, 1); ban.rotation.y = -s * PI / 2 }
+  if (s > 0 && k % 2 === 0) eidLights(root, -12)
+  roadPlane(root, 'haat', 0, CHUNK, s)
+  return root
+}
+
+// ---------- নদীর ঘাট: river and boats on the left, warehouses (আড়ত) on the right ----------
+const godowns = ['চালের আড়ত', 'মেসার্স রহমান ট্রেডার্স', 'মাছের আড়ত', 'লঞ্চ টিকিট কাউন্টার', 'কুলি সর্দার অফিস']
+let godIdx = 0
+function ghatChunk(s, k) {
+  const root = new T.Group(), p = group(root)
+  if (s < 0) {
+    box(p, 0x7d7770, -EDGE - .3, .2, -15, .6, .6, CHUNK) // river wall
+    const water = new T.Mesh(new T.PlaneGeometry(80, CHUNK), new T.MeshStandardMaterial({ color: 0x5b8fa0, roughness: .2, metalness: .2 }))
+    water.rotation.x = -PI / 2; water.position.set(-EDGE - 40.6, -.6, -15); water.userData.keep = true; root.add(water)
+    // wooden boats
+    for (let j = 0; j < 2; j++) {
+      const b = group(p, -EDGE - 4 - j * 6 - rand() * 3, -.5, -8 - j * 13)
+      oval(b, 0x6b4a2e, 0, .2, 0, .9, .35, 3.2)
+      const roof = mesh(b, new T.CylinderGeometry(.9, .9, 2.2, 10, 1, true, 0, PI), 0x3a3a3a, 0, .5, .2); roof.rotation.z = PI / 2; roof.rotation.y = PI / 2
+    }
+    if (k % 2 === 0) { // a big launch
+      const L = group(p, -EDGE - 16, -.4, -15)
+      box(L, 0xffffff, 0, 1, 0, 5, 2, 16); box(L, 0xffffff, 0, 2.6, 0, 4.4, 1.2, 13); box(L, 0x2a6fd6, 0, 3.5, 0, 3.6, .9, 8)
+      box(L, 0xd8342c, 0, .4, 0, 5.02, .4, 16.02)
+      for (let i = 0; i < 10; i++) box(L, 0x2a3a4a, 2.21, 2.6, -5.5 + i * 1.2, .03, .5, .7)
+    }
+  } else {
+    let zc = 0
+    while (zc > -CHUNK + 2) {
+      const len = 7 + Math.floor(rand() * 4), g = group(p, s * (EDGE + 4.5), 0, zc - len / 2)
+      box(g, [0xb7b0a4, 0xa8b4bc, 0xc2a88a][Math.floor(rand() * 3)], 0, 2.2, 0, 9, 4.4, len - .3)
+      box(g, 0x8f9aa3, 0, 4.6, 0, 9.6, .15, len).rotation.x = .05 // tin roof
+      box(g, 0x3a3330, -s * 4.52, 1.5, 0, .05, 2.8, len * .55)
+      for (let i = 0; i < 6; i++) blob(g, 0xc9a66b, -s * 5.2 - (i % 2) * .7, .35 + Math.floor(i / 3) * .55, (i % 3 - 1) * .8, .4, .3, .45) // sacks outside
+      zc -= len
+    }
+  }
+  if (k % 2 === 0) box(p, s * 0 + 0x8a5a2b, s * (EDGE - .6), .5, -20, .7, 1, 1.5) // crate stack
+  compact(p)
+  if (s > 0) { const g = sign(root, godowns[godIdx++ % godowns.length], '#1c4f86', s * (EDGE - .05), 3.6, -6, 3.2, .8); g.rotation.y = -s * PI / 2 }
+  if (s < 0 && k % 3 === 0) { const g = sign(root, 'সদরঘাট লঞ্চ টার্মিনাল', '#0b6b3a', -EDGE + .3, 3, -20, 3.6, .9); g.rotation.y = PI / 2; box(root, 0x6d6d70, -EDGE + .2, 1.3, -20, .15, 2.6, .15) }
+  roadPlane(root, 'ghat', 0, CHUNK, s)
+  return root
+}
+
+// ---------- মহাসড়ক: paddy fields, palm and banana trees, billboards ----------
+const boards = ['লালু ভুসি — গরু খায় খুশি', 'বগুড়ার মিষ্টি দই', 'মানিকগঞ্জ ৩০ কি.মি.', 'আরিচা ঘাট ২০ কি.মি.', 'সাবধানে চালান', 'গ্রামের হোটেল — গরম ভাত']
+let boardIdx = 0
+function highwayChunk(s, k) {
+  const root = new T.Group(), p = group(root)
+  for (let i = 0; i < 4; i++) {
+    const x = s * (EDGE + 4 + rand() * 18), z = -rand() * CHUNK
+    if (i % 2) { box(p, 0x8a5a2b, x, 3, z, .25, 6, .25); for (let j = 0; j < 7; j++) { const l = group(p, x, 6, z); l.rotation.y = j * PI * 2 / 7; blob(l, j % 2 ? 0x226d37 : 0x499435, 1.2, -.2, 0, 1.5, .18, .45).rotation.z = -.4 } }
+    else { box(p, 0x784123, x, 1.5, z, .4, 3, .4); for (let j = 0; j < 3; j++) blob(p, [0x298657, 0x519d37, 0x74b736][j], x + (j - 1) * .9, 3.8 + rand(), z, 1.6, 1.4, 1.6) }
+  }
+  box(p, 0x8d8a84, s * (EDGE + .6), 4, -8, .25, 8, .25); box(p, 0x8d8a84, s * (EDGE + .6), 7.6, -8, 1.6, .12, .12) // pylon
+  if (k % 3 === 1) { blob(p, 0x8a6a40, s * (EDGE + 7), 1, -18, 2, 1.4, 2); mesh(p, new T.ConeGeometry(2.6, 1.6, 6), 0xb8862f, s * (EDGE + 7), 2.6, -18) } // village hut with straw roof
+  compact(p)
+  if (k % 2 === 0) {
+    const bx = s * (EDGE + 3)
+    for (const d of [-1, 1]) box(root, 0x6d6d70, bx + d * 1.6, 2, -22, .15, 4, .15)
+    const b = sign(root, boards[boardIdx++ % boards.length], ['#b3261e', '#1c4f86', '#0b6b3a'][k % 3], bx, 4.4, -21.9, 4.2, 1.3); b.rotation.y = 0
+  }
+  roadPlane(root, 'highway', 0, CHUNK, s)
+  return root
+}
+export function makeChunk(biome, s, k) {
+  return { galli: galliChunk, haat: haatChunk, ghat: ghatChunk, highway: highwayChunk }[biome](s, k)
 }
 
 // ---------- overhead area banner (milestone) ----------
@@ -180,7 +319,7 @@ export function makeAreaBanner(text) {
 // ---------- the building gate where Lalu is tied (start of the story, z +2..+26) ----------
 export function makeHome(scene) {
   const g = group(scene)
-  blob(g, 0x9c958c, 0, -.01, 15, 6, .02, 14)
+  roadPlane(g, 'galli', 30, 30)
   for (const s of [-1, 1]) {
     building(g, s, 26, 8, s < 0 ? 0xf2c4a0 : 0xc9e3d1, true)
     building(g, s, 18, 8, s < 0 ? 0xe8d5b0 : 0xe6b8c2, true)

@@ -40,10 +40,19 @@ body:not([data-state=run]) .run-only{display:none!important}
 .pop.big{font-size:44px;color:#ffe14d;-webkit-text-stroke:2px #6b2a05;text-shadow:0 4px 0 #a3420c,0 0 12px #0005}
 .pop.warn{font-size:22px;color:#fff;background:#b3261e;padding:4px 14px;border-radius:16px;text-shadow:none}
 .screen{position:absolute;inset:0;display:grid;place-items:center;background:#06262599}
-.card{text-align:center;padding:26px 28px;border-radius:30px;background:#0f3b3af5;border:4px solid #ffe8a8;box-shadow:0 8px #052423;max-width:92vw}
+.card{text-align:center;padding:22px 24px;max-height:94vh;overflow:auto;touch-action:pan-y;border-radius:30px;background:#0f3b3af5;border:4px solid #ffe8a8;box-shadow:0 8px #052423;max-width:92vw}
 .card h1{margin:0;font-size:clamp(36px,9vw,58px);color:#ffd84a;text-shadow:0 4px 0 #a3420c;line-height:1.1}
 .card p{margin:10px 0}
 .go{margin-top:12px;padding:14px 34px;border-radius:30px;background:#ffc93c;color:#432315;font-size:22px;box-shadow:0 6px #9d5a12}
+.alt{background:#0f3b3a;color:#fff;box-shadow:0 6px #062625;border:2px solid #fff6}
+.paper .alt{background:#1c4f86;border:0}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+.lb{margin-top:14px;border-top:2px dashed #2a242066;padding-top:10px}
+#o-name{font:inherit;font-size:16px;padding:10px 12px;border-radius:14px;border:2px solid #2a2420;width:min(46vw,190px);touch-action:auto;user-select:text;-webkit-user-select:text}
+.small{padding:10px 14px;border-radius:14px;background:#b3261e;color:#fff;font-size:15px}.small:disabled{opacity:.7}
+ol{text-align:left;margin:10px auto 0;padding-left:0;list-style:none;max-height:28vh;overflow:auto;font-size:15px;line-height:1.7;touch-action:pan-y}
+#t-board{max-height:50vh;min-width:min(80vw,380px)}
+.paper .go{margin-top:6px}
 .go:active{transform:translateY(4px);box-shadow:0 2px #9d5a12}
 #title{background:linear-gradient(#06262500,#062625aa)}
 #title .card{background:#0f3b3add}
@@ -73,7 +82,10 @@ body:not([data-state=intro]) #skip{display:none}
 <div id=hint hidden></div>
 <button id=jumpBtn class="ctl run-only">⬆ লাফ</button><button id=ram class="ctl run-only">🐂 গুঁতা</button>
 <div id=skip>ছুঁয়ে দিলে সরাসরি দৌড় শুরু</div>
-<div id=title class=screen><div class=card><h1>লালু পালাচ্ছে!</h1><p class=story>ঈদের আগের দিন। নতুন কেনা কোরবানির গরু লালু দড়ি ছিঁড়ে ঢাকার গলিতে!</p><p>ফুচকার গাড়ি ভাঙো 💥 রিকশা-সিএনজি কাটাও 🛺<br>কাঁঠাল পাতা খাও 🌿 লাইভে ভাইরাল হও 📱</p><p id=best></p><button id=play class=go>খেলো ▶</button><p id=keys>← → লেন · ↑ / Space লাফ · ↓ / F গুঁতা · P বিরতি</p></div></div>
-<div id=over class=screen hidden><div class="card paper"><div class=mast>দৈনিক লালু বার্তা <small>• ঈদ বিশেষ সংখ্যা</small></div><h2 id=o-head></h2><div id=o-score></div><p id=o-stats></p><p id=o-best></p><button id=again class=go>আবার দৌড়াও ↻</button></div></div>
+<div id=title class=screen><div class=card><h1>লালু পালাচ্ছে!</h1><p class=story>ঈদের আগের দিন। নতুন কেনা কোরবানির গরু লালু দড়ি ছিঁড়ে ঢাকার গলিতে!</p><p>ফুচকার গাড়ি ভাঙো 💥 রিকশা-সিএনজি কাটাও 🛺<br>কাঁঠাল পাতা খাও 🌿 লাইভে ভাইরাল হও 📱</p><p id=best></p><button id=play class=go>খেলো ▶</button> <button id=boardBtn class="go alt">🏆</button><p id=keys>← → লেন · ↑ / Space লাফ · ↓ / F গুঁতা · P বিরতি</p></div></div>
+<div id=over class=screen hidden><div class="card paper"><div class=mast>দৈনিক লালু বার্তা <small>• ঈদ বিশেষ সংখ্যা</small></div><h2 id=o-head></h2><div id=o-score></div><p id=o-stats></p><p id=o-best></p>
+<div class=row><button id=again class=go>আবার দৌড়াও ↻</button><button id=o-share class="go alt">📤 শেয়ার</button></div>
+<div class=lb><div class=row><input id=o-name maxlength=20 placeholder="তোমার নাম" autocomplete=nickname><button id=o-submit class=small>🏆 লিডারবোর্ডে তোলো</button></div><ol id=o-board></ol></div></div></div>
+<div id=lbScreen class=screen hidden><div class=card><h1>🏆 সেরা দৌড়বিদ</h1><ol id=t-board></ol><button id=boardClose class=go>ঠিক আছে</button></div></div>
 <div id=paused class=screen hidden><div class=card><h1>বিরতি</h1><button id=resume class=go>চালিয়ে যাও ▶</button></div></div>
 <script>

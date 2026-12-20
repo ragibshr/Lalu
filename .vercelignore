@@ -1,0 +1,8 @@
+node_modules
+src
+tests
+tools
+voices
+shots
+assets
+*.md

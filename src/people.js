@@ -6,7 +6,7 @@ const cream=0xffcf91
 // opts: cap (white tupi), stick (selfie stick + phone), mic, camera, phone
 export function makePerson(parent,i,opts={}){
  const root=group(parent),torso=group(root),limbs=[]
- const skin=[0xc97745,0xdb945a,0x975532][i%3],hair=0x271924,shirt=[0xffe4ad,0x008f90,0xed5830,0x354ca2,0xfaa52a,0xbd3963,0x6ab04c,0xffffff][i%8]
+ const skin=[0xc97745,0xdb945a,0x975532][i%3],hair=0x271924,shirt=opts.shirt??[0xffe4ad,0x008f90,0xed5830,0x354ca2,0xfaa52a,0xbd3963,0x6ab04c,0xffffff][i%8]
  const cloth=i%2?0x333850:0x00705c
  blob(torso,shirt,0,1.34,0,.45,.62,.32)
  mesh(torso,new T.CylinderGeometry(.31,.39,.44,10),cloth,0,.91,0)
@@ -39,6 +39,12 @@ export function makePerson(parent,i,opts={}){
  if(opts.stick){mesh(right,new T.CylinderGeometry(.02,.02,1.3,5),0x222222,0,-.55,.95).rotation.x=PI/2;box(right,0x111111,0,-.55,1.62,.32,.18,.03);box(right,0xffffff,0,-.55,1.6,.28,.14,.01)}
  if(opts.phone)box(right,0x111111,0,-.6,.45,.16,.28,.03)
  if(opts.mic){mesh(right,new T.CylinderGeometry(.04,.05,.35,8),0x222222,0,-.55,.5).rotation.x=PI/2;oval(right,0x333333,0,-.55,.7,.08,.08,.08);box(right,0xd8342c,0,-.55,.58,.12,.12,.12)}
+ if(opts.sack)blob(torso,0xc9a66b,0,2.55,0,.45,.22,.35)
+ if(opts.tin){box(torso,0xb8bcc2,0,1.25,.42,.55,.32,.3);for(let k=-1;k<=1;k++)mesh(torso,new T.ConeGeometry(.06,.22,6),0xf3e3b0,k*.15,1.52,.42).rotation.x=Math.PI}
+ if(opts.book)box(right,0xf5f0e0,0,-.6,.42,.2,.04,.28)
+ if(opts.drum){mesh(torso,new T.CylinderGeometry(.32,.32,.35,12),0xd8342c,0,1.15,.45).rotation.x=Math.PI/2;mesh(torso,new T.CylinderGeometry(.33,.33,.04,12),0xffd23c,0,1.15,.63).rotation.x=Math.PI/2}
+ if(opts.horn){mesh(right,new T.ConeGeometry(.16,.55,10,1,true),0xffc82c,0,-.5,.75).rotation.x=-Math.PI/2}
+ if(opts.band){box(torso,0xffd23c,0,1.55,.33,.5,.06,.02);mesh(torso,new T.CylinderGeometry(.3,.33,.35,10),0xc21f2e,0,2.45,0);box(torso,0x111111,0,2.3,.3,.5,.05,.12)}
  if(opts.camera){box(torso,0x1a1a1a,.42,2.05,.15,.36,.4,.8);mesh(torso,new T.CylinderGeometry(.12,.14,.25,10),0x333333,.42,2.05,.62).rotation.x=PI/2;mesh(torso,new T.CylinderGeometry(.1,.1,.02,10),0x6fb7ff,.42,2.05,.75).rotation.x=PI/2}
  let phase=0
  // swing>0 runs; arms up when grabbing

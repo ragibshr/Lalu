@@ -5,6 +5,10 @@ import { makePerson } from './people.js'
 import * as D from './dhaka.js'
 import { makers } from './props.js'
 import * as A from './audio.js'
+import { say, stopVoice } from './voice.js'
+import { topScores, submitScore } from './leaderboard.js'
+import { newspaperImage, shareImage } from './share.js'
+import { cow } from './haat.js'
 import { initFx, burst, updateFx, clearFx, popup, updatePops, clearPops } from './fx.js'
 const { sin, cos, PI, abs, min, max, random } = Math
 const $ = id => document.getElementById(id)
@@ -17,7 +21,16 @@ const OWNER_MAX = 13 // how far behind the owner can fall
 const speedAt = d => START_SPEED + MAX_EXTRA * (1 - Math.exp(-d / 1500))
 const hardness = d => clamp((d - 180) / 2000, 0, 1) // 0 = gentle, 1 = hardest
 const hitCost = d => d < 350 ? 3.2 : d < 1000 ? 4.6 : 5.8
-const AREAS = ['মোহাম্মদপুর', 'ধানমন্ডি ১৫', 'কলাবাগান', 'নিউমার্কেট', 'আজিমপুর', 'লালবাগ', 'পুরান ঢাকা', 'সদরঘাট']
+// The run passes through four areas; each has its own scenery, obstacles and sky colour.
+const BIOMES = [
+  { name: 'galli', from: 0, sky: 0xf0d8b0 }, { name: 'haat', from: 600, sky: 0xf2cf9a },
+  { name: 'ghat', from: 1200, sky: 0xd2dde2 }, { name: 'highway', from: 1800, sky: 0xc7e4f0 }
+]
+const biomeAt = d => BIOMES.filter(b => d >= b.from).pop()
+// signposts over the road: [metres, place]
+const PLACES = [[100, 'মোহাম্মদপুর'], [300, 'কলাবাগান'], [600, 'গাবতলী গরুর হাট'], [900, 'হাটের ভেতর'], [1200, 'সদরঘাট'],
+  [1500, 'বুড়িগঙ্গার পাড়'], [1800, 'ঢাকা-আরিচা মহাসড়ক'], [2200, 'সাভার'], [2600, 'মানিকগঞ্জ'], [3000, 'আরিচা ঘাট'], [3500, 'লালুর গ্রাম!']]
+const placeAfter = m => { const i = PLACES.findIndex(p => p[0] > m); return i < 0 ? [m + 500, 'গ্রামের পথে'] : PLACES[i] }
 
 // ---------------- scene ----------------
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .1, 220)
@@ -35,7 +48,9 @@ function size() {
 size(); addEventListener('resize', size)
 initFx(scene, cam)
 
-const ground = D.makeGround(scene), sky = D.makeSky(scene)
+const skies = Object.fromEntries(BIOMES.map(b => [b.name, D.makeSky(scene, b.name)]))
+let biome = BIOMES[0]
+const skyCol = new T.Color(BIOMES[0].sky)
 const home = D.makeHome(scene)
 
 // Lalu
@@ -56,7 +71,8 @@ const fans = [[1, { phone: true }], [4, { cap: true }], [3, { phone: true }], [5
 const fanSpots = [[-3.3, 7], [3.4, 6.5], [-3.4, 14.5], [3.2, 13.5]]
 
 // people who stand in the road (pooled so they are built only once)
-const pools = { streamer: [], reporter: [], fan: [] }
+const pools = { streamer: [], reporter: [], fan: [], hawker: [], dalal: [], porter: [], band: [] }
+const PEOPLE = ['streamer', 'reporter', 'hawker', 'dalal', 'porter', 'band']
 function person(kind) {
   const free = pools[kind].find(p => !p.used)
   if (free) { free.used = true; free.root.visible = true; return free }
@@ -66,7 +82,14 @@ function person(kind) {
     const a = makePerson(scene, 3, { mic: true }), b = makePerson(scene, 7, { camera: true })
     const g = new T.Group(); scene.add(g); g.add(a.root); g.add(b.root); a.root.position.x = -.45; b.root.position.x = .5
     p = { root: g, parts: [a, b], animate: (s, grab) => { a.animate(s, grab); b.animate(s, grab) } }
-  } else p = makePerson(scene, pools.fan.length % 8, pick([{ phone: true }, { cap: true }, {}, { phone: true }]))
+  } else if (kind === 'band') { // বরযাত্রীর ব্যান্ড পার্টি
+    const g = new T.Group(); scene.add(g)
+    const ms = [{ drum: true }, { horn: true }, { horn: true }].map((o, j) => { const m = makePerson(scene, 4, { ...o, band: true, shirt: 0xc21f2e }); g.add(m.root); m.root.position.set((j - 1) * .55, 0, j % 2 * .4); return m })
+    p = { root: g, parts: ms, animate: (s, grab) => ms.forEach(m => m.animate(s, grab)) }
+  } else if (kind === 'hawker') p = makePerson(scene, 5, { tin: true })
+  else if (kind === 'dalal') p = makePerson(scene, 7, { cap: true, book: true })
+  else if (kind === 'porter') p = makePerson(scene, 2 + pools.porter.length % 3, { sack: true, shirt: 0xd8342c })
+  else p = makePerson(scene, pools.fan.length % 8, pick([{ phone: true }, { cap: true }, {}, { phone: true }]))
   p.used = true; pools[kind].push(p); return p
 }
 function release(ob) { if (ob.person) { ob.person.used = false; ob.person.root.visible = false; ob.person.root.rotation.set(0, 0, 0); ob.person.root.position.y = 0 } }
@@ -74,12 +97,13 @@ function release(ob) { if (ob.person) { ob.person.used = false; ob.person.root.v
 // ---------------- state ----------------
 let state = 'title', stateT = 0, paused = false
 let lane = 1, x = 0, y = 0, vy = 0, z = 12, speed = 0, slow = 1, timeScale = 1
-let dist = 0, score = 0, leavesN = 0, smashed = 0, streak = 0, lastLeaf = -9, combo = 1, area = 0
+let dist = 0, score = 0, leavesN = 0, smashed = 0, streak = 0, lastLeaf = -9, combo = 1, area = 'বাড়ির গেট', mooT = 3
 let gap = 7, pagla = 0, ramT = 0, ramCd = 0, inv = 0, stumble = 0, squash = 0, dustT = 0, runT = 0, shoutT = 3
 let nextRow = 0, nextGate = 0, nextChili = 0, rowNo = 0, shake = 0, jumpBuffer = 0, wasAir = false
 let objs = [], debris = [], chunks = new Map(), hint = null
 let best = 0, tutorialDone = false
-try { best = +localStorage.getItem('lalu.best2') || 0; tutorialDone = localStorage.getItem('lalu.tut2') === '1' } catch {}
+let myName = ''
+try { myName = localStorage.getItem('lalu.name') || ''; best = +localStorage.getItem('lalu.best2') || 0; tutorialDone = localStorage.getItem('lalu.tut2') === '1' } catch {}
 const isTouch = matchMedia('(pointer:coarse)').matches
 
 // ---------------- spawning ----------------
@@ -88,11 +112,23 @@ const INFO = {
   fuchka: { h: 1.35, d: .6, w: .85, ram: true }, bench: { h: .75, d: .35, w: 1.0, ram: true }, dig: { h: 1.0, d: .4, w: 1.05 },
   rickshaw: { h: 9, d: 1.4, w: .75 }, cng: { h: 9, d: 1.3, w: .8 }, police: { h: 9, d: 1.8, w: 1.0 },
   puddle: { h: 0, d: 1.2, w: 1.0 }, leaves: { h: 0, d: .7, w: .9 }, chili: { h: 0, d: .7, w: .9 }, crow: { h: 0, d: .4, w: .3 },
-  streamer: { h: 9, d: .35, w: .45, soft: true }, reporter: { h: 9, d: .4, w: .85, soft: true }
+  streamer: { h: 9, d: .35, w: .45, soft: true }, reporter: { h: 9, d: .4, w: .85, soft: true },
+  hawker: { h: 9, d: .35, w: .45, soft: true }, dalal: { h: 9, d: .35, w: .45, soft: true }, porter: { h: 9, d: .35, w: .45, soft: true }, band: { h: 9, d: .6, w: .9, soft: true },
+  garbage: { h: 9, d: 1.2, w: .85 }, legun: { h: 9, d: 1.4, w: .85 }, bus: { h: 9, d: 4.1, w: 1.1 }, truck: { h: 9, d: 3.5, w: 1.15 }, cowx: { h: 9, d: 1.5, w: .7 },
+  hay: { h: 1.0, d: .55, w: 1.0 }, sacks: { h: 1.0, d: .5, w: 1.0, ram: true }, goat: { h: .85, d: .4, w: .35 }
 }
+// what each area throws at Lalu
+const POOL = {
+  galli: { jump: ['fuchka', 'bench', 'fuchka', 'dig'], solid: ['rickshaw', 'cng', 'garbage'], moving: ['rickshaw', 'cng', 'legun'], soft: ['streamer', 'reporter', 'hawker', 'band'], critter: 'crow' },
+  haat: { jump: ['hay', 'bench', 'hay', 'fuchka'], solid: ['cowx', 'cowx', 'rickshaw'], moving: ['legun', 'rickshaw'], soft: ['dalal', 'dalal', 'streamer', 'reporter'], critter: 'goat' },
+  ghat: { jump: ['sacks', 'bench', 'sacks', 'dig'], solid: ['legun', 'rickshaw', 'garbage'], moving: ['rickshaw', 'legun'], soft: ['porter', 'porter', 'streamer', 'hawker'], critter: 'crow' },
+  highway: { jump: ['dig', 'hay', 'sacks'], solid: ['truck', 'legun', 'cng'], moving: ['bus', 'truck', 'cng', 'legun'], soft: ['band', 'reporter'], critter: 'goat' }
+}
+let cowTpl = null
+makers.cowx = () => { if (!cowTpl) { cowTpl = new T.Group(); cow(cowTpl, 0, 0, 0x2a2522, .9); cowTpl.children.forEach(c => c.rotation.y = 0) } return cowTpl.clone() }
 function add(kind, laneIdx, zz, extra = {}) {
   let o, personObj = null
-  if (kind === 'streamer' || kind === 'reporter') { personObj = person(kind); o = personObj.root }
+  if (PEOPLE.includes(kind)) { personObj = person(kind); o = personObj.root }
   else { o = makers[kind](); scene.add(o) }
   const xx = extra.x ?? LANES[laneIdx]
   o.position.set(xx, extra.y ?? 0, zz)
@@ -106,6 +142,8 @@ function leafLine(laneIdx, z0, n, arc = false) {
   }
 }
 function crows(z0, n) { for (let i = 0; i < n; i++) add('crow', 0, z0 - random() * 6, { x: (random() - .5) * 7.4 }) }
+// a herd of goats crossing the road; they start walking when Lalu gets close
+function goats(z0, n) { const s = random() < .5 ? -1 : 1; for (let i = 0; i < n; i++) add('goat', 0, z0 - i * .9, { x: s * (4.4 + i * .9), dir: -s }) }
 function fanAt(zz) { // a neighbour on the roadside who reacts as Lalu passes
   const s = random() < .5 ? -1 : 1, p = person('fan')
   p.root.position.set(s * 3.95, 0, zz); p.root.rotation.y = s > 0 ? -PI / 2 : PI / 2
@@ -122,7 +160,7 @@ const opening = [
   { at: 245, make: zz => { add('chili', 1, zz, { y: .9 }); fanAt(zz + 3) }, hint: '🌶 কাঁচা মরিচ খাও, লালু পাগলা হয়ে যাবে!' },
 ]
 function proceduralRow(zz, d) {
-  const h = hardness(d)
+  const h = hardness(d), P = POOL[biomeAt(d).name]
   // after the gentle start, rows tend to block the lane Lalu is in, so standing still doesn't work
   const aim = d > 300 && random() < .5 + h * .3
   let free = Math.floor(random() * 3)
@@ -130,19 +168,20 @@ function proceduralRow(zz, d) {
   const others = [0, 1, 2].filter(l => l !== free)
   if (aim && others[1] === lane) others.reverse()
   const roll = random()
-  const jumpable = () => pick(['fuchka', 'bench', 'fuchka', 'dig'])
-  const solid = () => d > 500 && random() < .25 + h * .4 ? pick(['rickshaw', 'rickshaw', 'cng']) : jumpable()
+  const jumpable = () => pick(P.jump)
+  const solid = () => d > 500 && random() < .25 + h * .4 ? pick(P.solid) : jumpable()
   if (random() < .35) fanAt(zz + random() * 6)
-  if (roll < .1 * (1 - h) + .03) { crows(zz, 4 + Math.floor(random() * 3)); leafLine(free, zz + 2, 4); return }
-  if (roll < .17) { add('puddle', others[0], zz); leafLine(free, zz + 3, 5); return }
-  if (roll < .27) { add(random() < .25 + h * .3 ? 'reporter' : 'streamer', others[0], zz); leafLine(free, zz + 3, 4); return }
-  if (d > 220 && roll < .36) { for (let l = 0; l < 3; l++) add('dig', l, zz); leafLine(free, zz + 5, 5, true); return }
+  if (roll < .1 * (1 - h) + .04) { P.critter === 'goat' ? goats(zz, 4 + Math.floor(random() * 3)) : crows(zz, 4 + Math.floor(random() * 3)); leafLine(free, zz + 2, 4); return }
+  if (roll < .16) { add('puddle', others[0], zz); leafLine(free, zz + 3, 5); return }
+  if (roll < .28) { const k = pick(P.soft); add(k, others[0], zz, k === 'band' || k === 'porter' ? { vz: 1.2 } : {}); leafLine(free, zz + 3, 4); return }
+  if (d > 220 && roll < .36) { const k = P.jump.includes('dig') ? 'dig' : 'hay'; for (let l = 0; l < 3; l++) add(k, l, zz); leafLine(free, zz + 5, 5, true); return }
   if (d < 420 || roll < .58 - h * .25) { // one obstacle
     add(jumpable(), others[0], zz); leafLine(pick([free, others[1]]), zz + 3, 4 + Math.floor(random() * 3)); return
   }
   if (d > 800 && roll < .76) { // something driving toward you
-    const k = d > 1100 && random() < .35 + h * .3 ? 'police' : pick(['rickshaw', 'cng'])
-    add(k, others[0], zz - 10, { vz: k === 'police' ? 6 + h * 4 : k === 'cng' ? 4 + h * 3 : 2 + h * 2 })
+    const k = d > 1100 && random() < .25 + h * .3 ? 'police' : pick(P.moving)
+    const v = { police: 6 + h * 4, bus: 5 + h * 4, truck: 4 + h * 4, cng: 4 + h * 3, legun: 3.5 + h * 3, rickshaw: 2 + h * 2 }[k]
+    add(k, others[0], zz - 10, { vz: v })
     add(jumpable(), others[1], zz); leafLine(free, zz + 3, 5); return
   }
   add(solid(), others[0], zz); add(d > 1400 && random() < .4 ? solid() : jumpable(), others[1], zz)
@@ -164,11 +203,11 @@ function spawnAhead() {
     }
   }
   while (nextGate > z - 115) {
-    const m = -nextGate, i = Math.min(AREAS.length - 1, Math.floor(m / 250))
-    const g = D.makeAreaBanner(AREAS[i] + ' • ' + bn(m) + ' মি')
+    const m = -nextGate, name = placeAfter(m - 1)[1]
+    const g = D.makeAreaBanner(name + ' • ' + bn(m) + ' মি')
     g.position.set(0, 0, nextGate); scene.add(g)
-    objs.push({ kind: 'gate', o: g, x: 0, z: nextGate, done: false, m, area: i })
-    nextGate = m < 250 ? -250 : nextGate - 250
+    objs.push({ kind: 'gate', o: g, x: 0, z: nextGate, done: false, m, area: name })
+    nextGate = -placeAfter(m)[0]
   }
   spawnChunks()
 }
@@ -178,12 +217,13 @@ function spawnChunks() {
   for (const [k, c] of chunks) if (k < first || k > last) { scene.remove(c); chunks.delete(k) }
   for (let i = first; i <= last; i++) if (!chunks.has(i)) {
     const c = new T.Group()
-    for (const s of [-1, 1]) c.add(chunkTpl(s, (i * 7 + (s > 0 ? 3 : 0)) % 6).clone())
+    const b = biomeAt(i * D.CHUNK).name
+    for (const s of [-1, 1]) c.add(chunkTpl(b, s, (i * 7 + (s > 0 ? 3 : 0)) % 6).clone())
     c.position.z = -i * D.CHUNK; scene.add(c); chunks.set(i, c)
   }
 }
 const tplCache = new Map()
-function chunkTpl(s, k) { const key = s + ':' + k; if (!tplCache.has(key)) tplCache.set(key, D.makeChunk(s, k)); return tplCache.get(key) }
+function chunkTpl(b, s, k) { const key = b + s + ':' + k; if (!tplCache.has(key)) tplCache.set(key, D.makeChunk(b, s, k)); return tplCache.get(key) }
 
 // ---------------- actions ----------------
 function setLane(dl) {
@@ -218,10 +258,15 @@ function smash(ob, big = false) {
   const p = new T.Vector3(ob.x, 1, ob.z)
   if (ob.kind === 'fuchka') {
     burst(p, { n: 26, colors: [0xe9c27a, 0xf3d79a, 0xbfe6ff], speed: 6, up: 7, size: .14, life: 1.1 })
-    popup(pick(['আমার ফুচকা!!', 'হায় হায় ফুচকা!', 'টক পানি গেল!']), new T.Vector3(ob.x, 3, ob.z), 'fun', 1)
+    popup(pick(['আমার ফুচকা!!', 'হায় হায় ফুচকা!', 'টক পানি গেল!']), new T.Vector3(ob.x, 3, ob.z), 'fun', 1); say('fuchka', { pitch: 1.2 })
   } else if (ob.kind === 'bench') {
     burst(p, { n: 20, colors: [0xfaf5ea, 0x9b5b2a, 0x7a4a26], speed: 5, up: 6, size: .12, life: 1 })
-    popup(pick(['চা পড়ে গেল!', 'আমার কাপ!']), new T.Vector3(ob.x, 2.6, ob.z), 'fun', .9)
+    popup(pick(['চা পড়ে গেল!', 'আমার কাপ!']), new T.Vector3(ob.x, 2.6, ob.z), 'fun', .9); say('cha')
+  } else if (ob.kind === 'sacks') {
+    burst(p, { n: 34, colors: [0xffffff, 0xf3ead6, 0xc9a66b], speed: 6, up: 6, size: .07, life: 1.2 })
+    popup('চাল ছড়িয়ে গেল!', new T.Vector3(ob.x, 2.6, ob.z), 'fun', .9)
+  } else if (ob.kind === 'hay') {
+    burst(p, { n: 28, colors: [0xffd25a, 0xf8ac25, 0xffe58a], speed: 6, up: 6, size: .12, life: 1.2, flat: true })
   } else burst(p, { n: 20, colors: [0xffffff, 0xe8302e, 0x7a5a3a], speed: 6, up: 6, size: .15, life: 1 })
   A.play.crunch()
   shake = max(shake, big ? .35 : .2)
@@ -235,8 +280,9 @@ function hit(ob) {
   try { navigator.vibrate?.(120) } catch {}
   popup(pick(['ধাম!', 'উফ!', 'আউচ!', 'ধুর!']), new T.Vector3(x, 3, z - 1), 'bad')
   if (ob.ram || ob.kind === 'dig') smash(ob)
-  else if (ob.soft) { knock(ob); popup(ob.kind === 'reporter' ? 'ক্যামেরা গেল!' : 'আমার লাইভ!!', new T.Vector3(ob.x, 3, ob.z), 'fun') }
-  else { ob.done = true; ob.bump = .5; if (ob.kind === 'rickshaw') A.play.bell(); else A.play.horn(); popup(ob.kind === 'police' ? 'থামো!' : 'ওই মিয়া!', new T.Vector3(ob.x, 3, ob.z), 'fun') }
+  else if (ob.soft) { knock(ob); popup({ reporter: 'ক্যামেরা গেল!', streamer: 'আমার লাইভ!!', hawker: 'আমার ঝালমুড়ি!', dalal: 'আরে ভাই!', porter: 'আমার বস্তা!', band: 'বিয়ের বাজনা থামল!' }[ob.kind], new T.Vector3(ob.x, 3, ob.z), 'fun') }
+  else if (ob.kind === 'goat') { ob.done = true; ob.flee = 1; popup('ম্যা ম্যা!', new T.Vector3(ob.x, 2, ob.z), 'fun') }
+  else { ob.done = true; ob.bump = .5; if (ob.kind === 'rickshaw') A.play.bell(); else if (ob.kind !== 'cowx') A.play.horn(); popup(ob.kind === 'police' ? 'থামো!' : ob.kind === 'cowx' ? 'হাম্বা? 🐄' : 'ওই মিয়া!', new T.Vector3(ob.x, 3, ob.z), 'fun'); say(ob.kind === 'police' ? 'police' : 'oimia', { pitch: .9 }) }
   if (gap < 6) { popup('মালিক কাছে চলে এসেছে!', null, 'warn', 1.2); A.play.shout() }
 }
 function eatLeaves(ob) {
@@ -252,7 +298,7 @@ function eatLeaves(ob) {
 }
 function eatChili(ob) {
   ob.done = true; ob.o.visible = false
-  pagla = 6.5; gap = min(OWNER_MAX, gap + 3); A.play.chili(); A.play.moo(1.3)
+  pagla = 6.5; gap = min(OWNER_MAX, gap + 3); A.play.chili(); A.play.moo(1.3); say('pagla', { force: true })
   popup('🌶 পাগলা লালু! 🔥', null, 'combo', 1.4)
   burst(new T.Vector3(x, 1.5, z), { n: 30, colors: [0xff3b10, 0xffa000, 0xffe14d], speed: 6, up: 5, size: .15, life: .9 })
 }
@@ -264,10 +310,17 @@ function crowScare(ob) {
 }
 function passLive(ob) { // passed close to someone filming: views jump
   ob.passed = true
+  if (!['streamer', 'reporter'].includes(ob.kind)) { // other people just shout something
+    const k = { hawker: 'hawker', dalal: 'dalal', porter: 'oimia', band: null }[ob.kind]
+    popup({ hawker: 'ঝালমুড়ি! ঝালমুড়ি!', dalal: 'ভাই, গরু বেচবেন?', porter: 'সরেন! সরেন!', band: '🎺 পুঁ পুঁ পুঁ!' }[ob.kind], new T.Vector3(ob.x, 3.2, ob.z), 'shout', 1)
+    if (k) say(k); else A.play.fanfare()
+    score += 10; return
+  }
   const big = ob.kind === 'reporter', n = big ? 60 : 30
   score += n
   popup(big ? '📺 টিভিতে লালু! +' + bn(n) : '📱 লাইভে লালু! +' + bn(n), new T.Vector3(ob.x, 3.2, ob.z), 'good', .9)
   reactions(ob, big ? 8 : 5); A.play.like(); if (big) A.play.shutter()
+  say(big ? 'reporter' : 'live', { pitch: 1.25, rate: 1.15 })
 }
 
 // ---------------- reset / flow ----------------
@@ -279,7 +332,7 @@ function clearWorld() {
 function resetRun(fromIntro) {
   clearWorld()
   lane = 1; x = 0; y = 0; vy = 0; slow = 1; timeScale = 1; pagla = ramT = ramCd = inv = stumble = 0
-  dist = score = leavesN = smashed = streak = area = 0; combo = 1; runT = 0; lastLeaf = -9; shoutT = 2
+  dist = score = leavesN = smashed = streak = 0; area = 'বাড়ির গেট'; biome = BIOMES[0]; skyCol.set(biome.sky); for (const k in skies) skies[k].visible = k === 'galli'; combo = 1; runT = 0; lastLeaf = -9; shoutT = 2
   gap = fromIntro ? 6 : 8
   z = fromIntro ? 1 : 0; speed = fromIntro ? 7 : 4
   nextRow = -opening[0].at; rowNo = 0; nextGate = -100; nextChili = 330; hint = null
@@ -303,7 +356,7 @@ function beginRun(fromIntro) {
   popup('লালু পালাচ্ছে!', null, 'big', 1.3); A.play.moo()
 }
 function headline() {
-  const where = AREAS[area]
+  const where = area
   const lines = [
     `${where}-এর গলিতে কোরবানির গরুর ${bn(Math.floor(dist))} মিটার দৌড়!`,
     `${bn(smashed)} দোকান লণ্ডভণ্ড করে ${where} পর্যন্ত লালু`,
@@ -323,8 +376,39 @@ function gameOver() {
   $('o-stats').textContent = `📏 ${bn(Math.floor(dist))} মিটার · 🌿 ${bn(leavesN)} পাতা · 💥 ${bn(smashed)} দোকান`
   $('o-best').textContent = record ? '🎉 নতুন রেকর্ড!' : 'সেরা: ' + views(best) + ' ভিউ'
   $('over').hidden = false
+  last = { head: $('o-head').textContent, views: views(total), stats: $('o-stats').textContent, area, total, dist: Math.floor(dist) }
+  $('o-name').value = myName; $('o-submit').disabled = false; $('o-submit').textContent = '🏆 লিডারবোর্ডে তোলো'
+  loadBoard('o-board')
   if (record) for (let i = 0; i < 4; i++) setTimeout(() => burst(new T.Vector3(x + (random() - .5) * 4, 3, z - 4), { n: 40, colors: [0xff4f6d, 0xffd23c, 0x23b58a, 0x4f8bff], speed: 6, up: 7, size: .14, life: 2.2, flat: true, grav: 5 }), i * 250)
 }
+let last = null
+async function loadBoard(id) {
+  const el = $(id); el.textContent = 'লোড হচ্ছে…'
+  try {
+    const rows = await topScores(10)
+    el.replaceChildren(...(rows.length ? rows : [{ name: 'এখনো কেউ নেই — তুমিই প্রথম হও!', score: '' }]).map((r, i) => {
+      const li = document.createElement('li')
+      li.textContent = r.score === '' ? r.name : `${bn(i + 1)}. ${r.name} — ${views(r.score)} ভিউ${r.area ? ' · ' + r.area : ''}`
+      return li
+    }))
+  } catch { el.textContent = 'লিডারবোর্ড এখানে খোলে না — ওয়েবসাইটে খেললে দেখা যাবে' }
+}
+$('o-submit').onclick = async () => {
+  const name = $('o-name').value.trim()
+  if (!name || !last) { $('o-name').focus(); return }
+  myName = name; try { localStorage.setItem('lalu.name', name) } catch {}
+  $('o-submit').disabled = true; $('o-submit').textContent = 'পাঠানো হচ্ছে…'
+  try { await submitScore(name, last.total, last.dist, last.area); $('o-submit').textContent = '✅ উঠে গেছে!'; loadBoard('o-board') }
+  catch { $('o-submit').textContent = 'হলো না, আবার চেষ্টা করো'; $('o-submit').disabled = false }
+}
+$('o-share').onclick = async () => {
+  if (!last) return
+  const text = `${last.head} — 👁 ${last.views} ভিউ! তুমি কত দূর যেতে পারো? #লালু_পালাচ্ছে`
+  const res = await shareImage(newspaperImage(last), text, location.protocol.startsWith('http') && !location.hostname.endsWith('claude.ai') ? location.href.split('#')[0] : '')
+  if (res === 'copied') popup('লেখাটা কপি হয়েছে, যেকোনো জায়গায় পেস্ট করো', null, 'fun', 1.6)
+}
+$('boardBtn').onclick = () => { $('lbScreen').hidden = false; loadBoard('t-board') }
+$('boardClose').onclick = () => $('lbScreen').hidden = true
 function togglePause(force) {
   if (state !== 'run') return
   paused = force ?? !paused
@@ -366,7 +450,9 @@ function chasers(dt, grab) {
   shoutT -= dt
   if (gap < 7 && shoutT <= 0) {
     shoutT = 2.2 + random() * 1.5
-    popup(pick(['ধর! ধর!', 'লালু থাম!', 'গরু পালাইছে!', 'ওই গরু!', 'আটকাও আটকাও!']), owner.root.position.clone().setY(3), 'shout', 1)
+    const k = random() < .6 ? 'dhor' : 'tham'
+    popup(k === 'dhor' ? pick(['ধর! ধর!', 'আটকাও আটকাও!', 'গরু পালাইছে!']) : pick(['লালু থাম!', 'ওই গরু!']), owner.root.position.clone().setY(3), 'shout', 1)
+    say(k, { pitch: .85 })
   }
 }
 
@@ -386,8 +472,7 @@ function frame(rawDt) {
     }
     if (d.life <= 0) { scene.remove(d.o); debris.splice(i, 1) }
   }
-  ground.position.z = Math.round(z / D.TILE) * D.TILE
-  sky.position.z = z
+  for (const k in skies) skies[k].position.z = z
   shake = max(0, shake - dt * 1.6)
 }
 
@@ -410,7 +495,7 @@ function introFrame(dt) {
   const t = stateT
   if (t < 1.6) {
     L.pose(t * .6, 0); L.head.rotation.y = sin(t * 14) * .25 * min(1, t)
-    if (t > .1 && !intro.s0) { intro.s0 = 1; popup('দেখো আমার কোরবানির গরু!', new T.Vector3(-2.3, 3.2, 13), 'fun', 1.3) }
+    if (t > .1 && !intro.s0) { intro.s0 = 1; popup('দেখো আমার কোরবানির গরু!', new T.Vector3(-2.3, 3.2, 13), 'fun', 1.3); say('show', { pitch: .9, force: true }) }
     if (t > .5 && !intro.s1) { intro.s1 = 1; A.play.snort(); popup('!', new T.Vector3(0, 3.2, 11), 'big', .8); burst(new T.Vector3(0, 1.2, 10.6), { n: 10, colors: [0xffffff, 0xe8e8e8], speed: 1.5, up: 1, size: .18, life: .8, grav: -1 }) }
     if (t > 1 && !intro.s2) { intro.s2 = 1; A.play.moo(1.4); popup('হাম্বাআআ!', new T.Vector3(0, 3.4, 11), 'big', 1) }
     speed = 0
@@ -421,7 +506,7 @@ function introFrame(dt) {
       intro.s3 = 1; A.play.crunch(); A.play.thud(); shake = .5
       home.rails.forEach(rl => rl.v = new T.Vector3((random() - .5) * 6, 6 + random() * 3, -8 - random() * 4))
       burst(new T.Vector3(0, 1, 9.3), { n: 30, colors: [0xd59441, 0xffd25a, 0x834221], speed: 6, up: 5, size: .15, life: 1.2 })
-      popup('আরে আরে! থাম!', new T.Vector3(-2.3, 3.2, 13), 'fun', 1.2)
+      popup('আরে আরে! থাম!', new T.Vector3(-2.3, 3.2, 13), 'fun', 1.2); say('escape', { force: true })
     }
     L.pose(t * speed / 5.4, speed > 4 ? 2 : 1)
   }
@@ -437,7 +522,7 @@ function introFrame(dt) {
     else { op.rotation.x = lerp(op.rotation.x, 0, min(1, dt * 6)); op.rotation.y = lerp(op.rotation.y, PI, min(1, dt * 4)); if (k > 1.2) { op.position.z -= (speed - 1) * dt; owner.animate(dt * 9) } }
   }
   fans.forEach((f, i) => { f.root.position.y = intro.s3 ? abs(sin(t * 9 + i)) * .5 : 0; f.animate(intro.s3 ? dt * 10 : 0); filming(f) })
-  if (intro.s3 && !intro.s4 && t > 2.2) { intro.s4 = 1; popup('ভিডিও কর! ভিডিও কর!', new T.Vector3(3.4, 3, 6.5), 'shout', 1.2) }
+  if (intro.s3 && !intro.s4 && t > 2.4) { intro.s4 = 1; popup('ভিডিও কর! ভিডিও কর!', new T.Vector3(3.4, 3, 6.5), 'shout', 1.2); say('video', { pitch: 1.3 }) }
   rig.position.set(0, 0, z); rig.rotation.z = 0; rig.scale.setScalar(BASE); shadow.position.set(0, .02, z)
   const k = clamp((t - 1.6) / 1.8, 0, 1), e = k * k * (3 - 2 * k)
   const front = new T.Vector3(2.4, 2.1, 5.2), back = new T.Vector3(0, portrait ? 5.4 : 4.2, z + (portrait ? 8.8 : 7.2))
@@ -449,6 +534,10 @@ function introFrame(dt) {
 
 function runFrame(dt) {
   dist = max(dist, -z)
+  const nb = biomeAt(dist + 60) // switch sky a little ahead, while the new area comes into view
+  if (nb !== biome) { biome = nb; for (const k in skies) skies[k].visible = k === biome.name }
+  skyCol.lerp(new T.Color(biome.sky), min(1, dt * .8)); scene.background.copy(skyCol); scene.fog.color.copy(skyCol)
+  if (biomeAt(dist).name === 'haat' && (mooT -= dt) < 0) { mooT = 3 + random() * 4; A.play.moo(.6 + random() * .5) }
   slow = min(1, slow + dt * .8)
   const target = speedAt(dist) * slow * (pagla > 0 ? 1.35 : 1)
   speed += (target - speed) * min(1, dt * 3)
@@ -479,20 +568,22 @@ function runFrame(dt) {
     if (ob.vz && !ob.done) { ob.z += ob.vz * dt; ob.o.position.z = ob.z }
     if (ob.kind === 'leaves' || ob.kind === 'chili') { ob.t += dt; ob.o.rotation.y = ob.t * 2.5; ob.o.position.y = ob.y + sin(ob.t * 3) * .12 }
     if (ob.kind === 'crow') animateBird(ob, dt)
+    if (ob.kind === 'goat') animateGoat(ob, dt)
     if (ob.kind === 'police') { const [r1, b1] = ob.o.userData.lights; r1.material.emissive.set(flash ? 0xff0000 : 0); b1.material.emissive.set(flash ? 0 : 0x0033ff) }
     if (ob.person) animatePerson(ob, dt)
     if (ob.bump) { ob.bump = max(0, ob.bump - dt); ob.o.rotation.z = sin(ob.bump * 40) * .08 * ob.bump }
     if (ob.fall) { ob.fall = max(0, ob.fall - dt * 2); ob.o.rotation.z = -ob.fallDir * (1 - ob.fall) * 1.3; ob.o.position.x = ob.x + ob.fallDir * (1 - ob.fall) * .8 }
     // warn about traffic coming toward you
-    if (ob.vz && !ob.warned && z - ob.z < 45) {
+    if (ob.vz && !ob.soft && !ob.warned && z - ob.z < 45) {
       ob.warned = true
-      if (ob.kind === 'police') { A.play.siren(); popup('🚨 পুলিশ আসছে!', null, 'warn', 1.2) } else if (ob.kind === 'rickshaw') A.play.bell(); else A.play.horn()
+      if (ob.kind === 'police') { A.play.siren(); popup('🚨 পুলিশ আসছে!', null, 'warn', 1.2); say('police') } else if (ob.kind === 'rickshaw') A.play.bell(); else { A.play.horn(); if (ob.kind === 'bus') { popup('🚌 গাবতলী! আরিচা!', null, 'warn', 1); say('bus', { rate: 1.25 }) } }
     }
     if (ob.done) continue
     if (ob.kind === 'gate') { if (z < ob.z) passGate(ob); continue }
     if (ob.kind === 'crow') { if (abs(ob.z - z) < 7 && abs(ob.x - x) < 3) crowScare(ob); continue }
     if (ob.kind === 'fan') { if (abs(ob.z - z) < 6) { ob.done = true; ob.cheer = 1.2; if (random() < .6) popup(pick(['ভাইরে ভাই!', 'গরু পালাইছে!', 'ভিডিও কর!', 'কার গরু রে?', 'সাবধান!', 'হাহাহা!']), new T.Vector3(ob.x, 3, ob.z), 'shout', .9) } continue }
     if (ob.soft && !ob.passed && ob.z > z && abs(ob.x - x) < 3.4 && abs(ob.x - x) > ob.w + .45) passLive(ob)
+    if (ob.kind === 'goat' && !ob.walk && z - ob.z < 30) ob.walk = 1
     const lanesMeet = abs(ob.x - x) < ob.w + .45
     if (!lanesMeet) continue
     if (ob.ram && ramT > 0 && ob.z < rear && ob.z > z - 4.3) { smash(ob); smashed++; score += 10; popup('চুরমার! +১০', new T.Vector3(ob.x, 2.4, ob.z), 'good'); continue }
@@ -513,7 +604,7 @@ function runFrame(dt) {
   objs = objs.filter(ob => { if (ob.z > z + 14 && !ob.flying) { release(ob); if (!ob.person) scene.remove(ob.o); return false } return true })
   spawnAhead()
   updateHud()
-  if (gap <= .8) { setState('caught'); popup('ধরা পড়েছ!', null, 'big bad', 1.5); A.play.thud(); A.play.shout() }
+  if (gap <= .8) { setState('caught'); popup('ধরা পড়েছ!', null, 'big bad', 1.5); A.play.thud(); A.play.shout(); say('caught', { force: true, pitch: .85 }) }
 
   const back = portrait ? 8.8 : 7.2, up = portrait ? 5.4 : 4.2
   const cx = lerp(cam.position.x, x * .55, min(1, dt * 5))
@@ -532,6 +623,14 @@ function animateBird(ob, dt) {
   ob.o.rotation.y = ob.vx > 0 ? -PI / 2 : PI / 2
   for (const w of ob.o.userData.wings ?? []) w.rotation.z = sin(ob.t * 40) * .9
 }
+function animateGoat(ob, dt) {
+  ob.t += dt
+  const legs = ob.o.userData.legs ?? []
+  if (ob.flee) { ob.x += (ob.x >= x ? 1 : -1) * 5 * dt; ob.o.position.x = ob.x; ob.o.position.y = abs(sin(ob.t * 12)) * .3 }
+  else if (ob.walk && abs(ob.x) < 5.5) { ob.x += ob.dir * 2.4 * dt; ob.o.position.x = ob.x }
+  ob.o.rotation.y = (ob.flee ? (ob.x >= x ? 1 : -1) : ob.dir) > 0 ? -PI / 2 : PI / 2
+  legs.forEach((l, i) => l.rotation.x = (ob.walk || ob.flee) ? sin(ob.t * 14 + i * PI / 2) * .6 : 0)
+}
 function animatePerson(ob, dt) {
   const p = ob.person
   ob.t += dt
@@ -541,9 +640,10 @@ function animatePerson(ob, dt) {
     p.animate(0, !!c)
     return
   }
-  // streamers and reporters face Lalu and film him
-  p.animate(0)
-  for (const q of p.parts ?? [p]) filming(q)
+  if (ob.kind === 'streamer' || ob.kind === 'reporter') { p.animate(0); for (const q of p.parts ?? [p]) filming(q); return }
+  // walkers (band, porter) step toward Lalu; others wave
+  p.animate(ob.vz && !ob.done ? dt * 5 : 0, ob.kind === 'hawker' || ob.kind === 'dalal')
+  if (ob.kind === 'band' && !ob.done) for (const q of p.parts) { q.root.position.y = abs(sin(ob.t * 8 + q.root.position.x)) * .15 }
 }
 function flingVehicle(ob) {
   ob.done = true; ob.flying = true
@@ -555,7 +655,7 @@ function flingVehicle(ob) {
 }
 function passGate(ob) {
   ob.done = true; score += 25; area = ob.area
-  A.play.fanfare(); popup('📍 ' + AREAS[area] + ' • সাবাশ লালু!', null, 'combo', 1.6)
+  A.play.fanfare(); popup('📍 ' + area + ' • সাবাশ লালু!', null, 'combo', 1.6)
   for (const s of [-1, 1]) burst(new T.Vector3(s * 4, 5, ob.z), { n: 35, colors: [0xff4f6d, 0xffd23c, 0x23b58a, 0x4f8bff, 0xffffff], speed: 5, up: 4, size: .13, life: 2.2, flat: true, grav: 5, vz: -speed * .5 })
 }
 function caughtFrame(dt) {
@@ -619,7 +719,7 @@ $('mute').onclick = () => { A.init(); $('mute').textContent = A.toggleMute() ? '
 $('mute').textContent = A.isMuted() ? '🔇' : '🔊'
 document.addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true) })
 function skipIntro() { if (state === 'intro' && stateT > .3) { for (const key in intro) delete intro[key]; home.rails.forEach(rl => rl.o.visible = false); beginRun(true) } }
-function again() { $('over').hidden = true; A.init(); beginRun(false) }
+function again() { $('over').hidden = true; stopVoice(); A.init(); beginRun(false) }
 $('best').textContent = best ? 'সেরা: ' + views(best) + ' ভিউ' : ''
 $('keys').hidden = isTouch
 setState('title')

@@ -123,6 +123,77 @@ function puddle() {
   const b = blob(o, 0x6a8796, .1, .03, .1, .75, .02, .95); b.material.roughness = .1; b.material.metalness = .3
   return o
 }
+// ময়লার গাড়ি — hand-pushed garbage van, go around it
+function garbage() {
+  const o = new T.Group()
+  box(o, 0x2e7d4f, 0, .9, 0, 1.6, .9, 2.2)
+  box(o, 0xf2c230, 0, .9, -1.11, 1.62, .25, .02)
+  for (let i = 0; i < 9; i++) blob(o, [0x3b3a36, 0x5b4a3a, 0x6f8a3a, 0xdedede, 0x2a5fa8][i % 5], (i % 3 - 1) * .45, 1.45 + (i > 5 ? .3 : 0), (Math.floor(i / 3) - 1) * .6, .35, .3, .35)
+  for (const s of [-1, 1]) wheel(o, s * .82, .38, .5, .38)
+  wheel(o, 0, .3, -1.1, .3)
+  return o
+}
+// লেগুনা — small blue-white tempo
+function legun() {
+  const o = new T.Group()
+  box(o, 0xffffff, 0, 1.15, .3, 1.6, 1.3, 2.4)
+  box(o, 0x2a6fd6, 0, .7, .3, 1.62, .4, 2.42)
+  box(o, 0x2a6fd6, 0, 1.0, -1.2, 1.5, 1.0, .8)
+  box(o, 0xbfe6ff, 0, 1.35, -1.61, 1.3, .45, .03)
+  for (const s of [-1, 1]) { wheel(o, s * .78, .35, .9, .32, 0x111111); wheel(o, s * .78, .35, -1.1, .32, 0x111111) }
+  return o
+}
+// লোকাল বাস — long, colourful, coming at you on the highway
+function bus() {
+  const o = new T.Group()
+  box(o, 0xd8342c, 0, 1.75, 0, 2.2, 2.6, 8)
+  box(o, 0x1f8a4c, 0, .75, 0, 2.22, .5, 8.02)
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) box(o, 0xbfe6ff, s * 1.11, 2.25, -3 + i * 1.2, .03, .8, 1)
+  box(o, 0xbfe6ff, 0, 2.2, -4.01, 2, 1.1, .03)
+  box(o, 0xffe14d, 0, 1.25, -4.02, 1.6, .3, .02)
+  for (const s of [-1, 1]) { mesh(o, new T.CylinderGeometry(.45, .45, .3, 14), 0x111111, s * 1.05, .45, -2.6).rotation.z = PI / 2; mesh(o, new T.CylinderGeometry(.45, .45, .3, 14), 0x111111, s * 1.05, .45, 2.6).rotation.z = PI / 2 }
+  for (let i = 0; i < 4; i++) blob(o, 0x5a4a3a, -.6 + i * .4, 3.2, 1 + (i % 2), .3, .2, .4) // luggage on the roof
+  const sg = sign(o, 'গাবতলী - আরিচা', '#1f8a4c', 0, 3.25, -4.03, 1.9, .42); sg.rotation.y = PI
+  return o
+}
+// ট্রাক — painted Bangladeshi truck art
+function truck() {
+  const o = new T.Group()
+  box(o, 0xff8a1f, 0, 1.45, -2.6, 2.2, 1.9, 1.6)
+  box(o, 0xbfe6ff, 0, 1.85, -3.41, 1.9, .7, .03)
+  for (let i = 0; i < 6; i++) box(o, [0xff4f6d, 0xffd23c, 0x23b58a, 0x4f8bff, 0xffffff, 0xff4f6d][i], -.9 + i * .36, 1.05, -3.42, .3, .35, .02)
+  box(o, 0x8a5a2b, 0, 1.9, 1, 2.3, 2.2, 5.2)
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) box(o, [0xffd23c, 0x23b58a, 0xff4f6d, 0x4f8bff, 0xffffff][i], s * 1.16, 2.2, -1.2 + i * 1.1, .03, .6, .7)
+  for (const s of [-1, 1]) for (const zz of [-2.6, .2, 2.4]) mesh(o, new T.CylinderGeometry(.5, .5, .35, 14), 0x111111, s * 1.05, .5, zz).rotation.z = PI / 2
+  const sg = sign(o, 'আল্লাহর দান', '#1c4f86', 0, 2.55, -3.43, 1.6, .38); sg.rotation.y = PI
+  return o
+}
+// খড়ের গাদা (haat) — jump it
+function hay() {
+  const o = new T.Group()
+  for (let i = 0; i < 4; i++) box(o, [0xdb8d20, 0xffbe36, 0xf8ac25, 0xe6a02b][i], 0, .11 + i * .2, 0, 2.0 - i * .05, .205, 1.0)
+  for (const s of [-1, 1]) box(o, 0x84552a, s * .6, .42, 0, .1, .86, 1.05)
+  for (let i = 0; i < 9; i++) mesh(o, new T.ConeGeometry(.05, .35, 3), 0xffd25a, -.9 + i * .22, .86, (i % 3 - 1) * .3).rotation.z = (i % 2 - .5) * .9
+  return o
+}
+// চালের বস্তা (ghat) — jump it or headbutt it (rice spills)
+function sacks() {
+  const o = new T.Group()
+  for (let i = 0; i < 5; i++) { const b = blob(o, [0xc9a66b, 0xd8b47a, 0xbf9a5e][i % 3], (i % 3 - 1) * .62, .3 + (i > 2 ? .5 : 0), (i > 2 ? .1 : 0), .36, .3, .45); b.rotation.y = i }
+  return o
+}
+// ছাগল — crosses the road in a little herd; low enough to jump
+function goat(col) {
+  const o = new T.Group(), b = new T.Group(); o.add(b)
+  oval(b, col, 0, .55, 0, .22, .2, .38)
+  oval(b, col, 0, .78, -.38, .12, .13, .16)
+  for (const s of [-1, 1]) { mesh(b, new T.ConeGeometry(.03, .16, 4), 0x6b5a4a, s * .06, .95, -.36).rotation.x = .5; oval(b, col, s * .12, .78, -.32, .1, .03, .05); oval(b, 0x111111, s * .07, .82, -.5, .02, .02, .02) }
+  oval(b, 0xe0d6c4, 0, .62, -.55, .02, .06, .02)
+  const legs = []
+  for (const a of [-1, 1]) for (const s of [-1, 1]) { const l = group(b, s * .12, .4, a * .25); box(l, col, 0, -.18, 0, .06, .4, .06); legs.push(l) }
+  o.userData.legs = legs
+  return o
+}
 const templates = {}
 const tpl = (k, make) => (templates[k] ??= make()).clone()
 export const makers = {
@@ -134,6 +205,13 @@ export const makers = {
   police: () => { const o = tpl('police', police); o.userData.lights = [o.children.find(c => c.material?.color?.getHex() === 0xff2020), o.children.find(c => c.material?.color?.getHex() === 0x2050ff)]; return o },
   leaves: () => tpl('leaves', () => { const g = leaves(); compact(g); return g }),
   chili: () => tpl('chili', chili),
+  garbage: () => tpl('garbage', garbage),
+  legun: () => tpl('legun', legun),
+  bus: () => tpl('bus', bus),
+  truck: () => tpl('truck', truck),
+  hay: () => tpl('hay', hay),
+  sacks: () => tpl('sacks', sacks),
+  goat: () => { const t = Math.random() < .5 ? (templates.goatW ??= goat(0xf3efe6)) : (templates.goatB ??= goat(0x2a2522)); const o = t.clone(); o.userData.legs = o.children[0].children.filter(c => c.isGroup); return o },
   puddle: () => tpl('puddle', puddle),
   crow: () => { const o = tpl('crow', () => bird(0x1b1b1f, 0x55565c, 0x111111)); o.userData.wings = o.children[0].children.filter(c => c.isGroup); return o },
 }

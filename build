@@ -1,4 +1,5 @@
 set -e
+node tools/voicepack.js
 npx --no-install esbuild src/main.js --bundle --minify --outfile=bundle.js
 cat template bundle.js > index.html
 echo '</script></html>' >> index.html

@@ -7,15 +7,15 @@ BOT='''(n)=>{const L=[-2.4,0,2.4];let log=[]
 for(let i=0;i<n;i++){
  const s=lalu.s; if(s.state!=='run'){lalu.frame(1/30);continue}
  if(%s){
- const ahead=(l,from,to)=>lalu.objs.filter(o=>!o.done&&['fuchka','bench','dig','rickshaw','cng','police','streamer','reporter'].includes(o.kind)&&Math.abs(o.x-L[l])<1&&s.z-o.z>from&&s.z-o.z<to)
+ const ahead=(l,from,to)=>lalu.objs.filter(o=>!o.done&&['fuchka','bench','dig','hay','sacks','goat','rickshaw','cng','police','garbage','legun','bus','truck','cowx','streamer','reporter','hawker','dalal','porter','band'].includes(o.kind)&&Math.abs(o.x-L[l])<1&&s.z-o.z>from&&s.z-o.z<to)
  const mine=ahead(s.lane,0,13)
  const near=mine.sort((a,b)=>b.z-a.z)[0]
  if(near){const d=s.z-near.z
   const safe=[0,1,2].filter(l=>Math.abs(l-s.lane)===1&&!ahead(l,-2,16).length)
-  const solid=['rickshaw','cng','police','streamer','reporter'].includes(near.kind)
+  const solid=['rickshaw','cng','police','garbage','legun','bus','truck','cowx','streamer','reporter','hawker','dalal','porter','band'].includes(near.kind)
   if(solid){if(safe.length&&d<16)lalu.setLane(safe[0]-s.lane)}
-  if((near.kind==='dig'||near.kind==='bench')&&d<3.6&&d>1.5)lalu.jump()
-  if(near.kind==='fuchka'&&d<3.8&&d>1.5){lalu.ram()}
+  if(['dig','bench','hay','goat'].includes(near.kind)&&d<3.6&&d>1.5)lalu.jump()
+  if(['fuchka','sacks'].includes(near.kind)&&d<3.8&&d>1.5){lalu.ram()}
   }
  }
  const g0=s.gap; lalu.frame(1/30); const t=lalu.s; if(t.gap<g0-1)log.push('hit@'+Math.round(t.dist)+':'+(near?near.kind:'?'))

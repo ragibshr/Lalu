@@ -2,3 +2,4 @@ node_modules/
 bundle.js
 __pycache__/
 shots/
+src/voicepack.js
