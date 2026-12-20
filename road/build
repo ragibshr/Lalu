@@ -1,0 +1,4 @@
+set -e
+npx --no-install esbuild main.js --bundle --minify --outfile=bundle.js
+cat template bundle.js > Lalu-Road.html
+echo '</script></html>' >>Lalu-Road.html

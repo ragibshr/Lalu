@@ -1,0 +1,1 @@
+Run npm ci and bash build in this directory. Open Lalu-Road.html. Hold Run or Shift, then choose left or right at each junction. Crates and hay scatter automatically. The original free-roam version remains in the parent directory.
