@@ -82,13 +82,20 @@ def speak(text, voice, style, key, models):
                 part = data["candidates"][0]["content"]["parts"][0]["inlineData"]
                 return base64.b64decode(part["data"]), part.get("mimeType", "")
             except urllib.error.HTTPError as e:
-                last = f"{model}: HTTP {e.code} {e.read()[:200]!r}"
-                if e.code == 429:  # free tier rate limit: wait and retry
-                    time.sleep(20 * (attempt + 1)); continue
+                body = e.read().decode("utf-8", "ignore")
+                last = f"{model}: HTTP {e.code} {body[:200]}"
+                if e.code == 429:
+                    if "PerDay" in body or "per day" in body.lower():
+                        raise DailyLimit()  # today's free quota is used up: stop, try again tomorrow
+                    time.sleep(20 * (attempt + 1)); continue  # per-minute limit: wait and retry
                 break
             except Exception as e:
                 last = f"{model}: {e}"; break
     raise RuntimeError(last)
+
+
+class DailyLimit(Exception):
+    pass
 
 
 def save_wav(path, pcm, mime):
@@ -116,6 +123,10 @@ def main():
                 pcm, mime = speak(text, voice, style, key, models)
                 save_wav(f, pcm, mime); ok += 1
                 print("ok  ", f.name, "-", text)
+            except DailyLimit:
+                print(f"\nToday's free Gemini voice limit is used up after {ok} new clips.")
+                print("Run the same command again tomorrow: finished clips are kept and skipped.")
+                return
             except Exception as e:
                 fail += 1; print("FAIL", f.name, "-", e)
             time.sleep(7)  # stay under the free-tier requests-per-minute limit
