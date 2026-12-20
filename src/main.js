@@ -22,15 +22,21 @@ const speedAt = d => START_SPEED + MAX_EXTRA * (1 - Math.exp(-d / 1500))
 const hardness = d => clamp((d - 180) / 2000, 0, 1) // 0 = gentle, 1 = hardest
 const hitCost = d => d < 350 ? 3.2 : d < 1000 ? 4.6 : 5.8
 // The run passes through four areas; each has its own scenery, obstacles and sky colour.
+// The run follows a real route (street names and order from OpenStreetMap, via OSRM):
+// Mohammadpur lanes → turn right onto the Beribadh embankment along the Turag → Gabtoli cattle haat
+// → Aminbazar bridge → Dhaka-Aricha highway (N5) toward Savar.
 const BIOMES = [
-  { name: 'galli', from: 0, sky: 0xf0d8b0 }, { name: 'haat', from: 600, sky: 0xf2cf9a },
-  { name: 'ghat', from: 1200, sky: 0xd2dde2 }, { name: 'highway', from: 1800, sky: 0xc7e4f0 }
+  { name: 'galli', from: 0, sky: 0xf0d8b0 }, { name: 'ghat', from: 600, sky: 0xd2dde2 }, { name: 'haat', from: 1200, sky: 0xf2cf9a },
+  { name: 'bridge', from: 1700, sky: 0xcfe3ea }, { name: 'highway', from: 1800, sky: 0xc7e4f0 }
 ]
+const TURN = { at: 600, dir: 1, text: 'বেড়িবাঁধ সড়ক' } // real "end of road, turn right" from Mohammadpur onto the embankment
 const biomeAt = d => BIOMES.filter(b => d >= b.from).pop()
 // signposts over the road: [metres, place]
-const PLACES = [[100, 'মোহাম্মদপুর'], [300, 'কলাবাগান'], [600, 'গাবতলী গরুর হাট'], [900, 'হাটের ভেতর'], [1200, 'সদরঘাট'],
-  [1500, 'বুড়িগঙ্গার পাড়'], [1800, 'ঢাকা-আরিচা মহাসড়ক'], [2200, 'সাভার'], [2600, 'মানিকগঞ্জ'], [3000, 'আরিচা ঘাট'], [3500, 'লালুর গ্রাম!']]
-const placeAfter = m => { const i = PLACES.findIndex(p => p[0] > m); return i < 0 ? [m + 500, 'গ্রামের পথে'] : PLACES[i] }
+const PLACES = [[100, 'রাজিয়া সুলতানা রোড', 'মোহাম্মদপুর'], [250, 'মোহাম্মদী রোড', 'মোহাম্মদপুর'], [420, 'মেইন রোড', 'চন্দ্রিমা কাঁচাবাজার'],
+  [640, 'বেড়িবাঁধ সড়ক', 'তুরাগ নদীর পাড়'], [950, 'বেড়িবাঁধ সড়ক', 'BGB মার্কেট'], [1200, 'গাবতলী গরুর হাট', 'মিরপুর রোড'], [1450, 'গাবতলী বাস টার্মিনাল', 'মিরপুর রোড'],
+  [1700, 'আমিনবাজার ব্রিজ', 'তুরাগ নদী'], [1800, 'ঢাকা-আরিচা মহাসড়ক', 'N5 • সাভার ১৫ কিমি'], [2300, 'হেমায়েতপুর', 'সাভার ১০ কিমি'],
+  [2800, 'ব্যাংক টাউন', 'সাভার ৫ কিমি'], [3300, 'সাভার', 'নবীনগর ৮ কিমি'], [3800, 'নবীনগর', 'মানিকগঞ্জ ৩৫ কিমি'], [4500, 'মানিকগঞ্জের পথে', 'লালুর গ্রাম আর বেশি দূরে না!']]
+const placeAfter = m => { const i = PLACES.findIndex(p => p[0] > m); return i < 0 ? [m + 500, 'গ্রামের পথে', 'লালুর গ্রাম'] : PLACES[i] }
 
 // ---------------- scene ----------------
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .1, 220)
@@ -100,7 +106,7 @@ let lane = 1, x = 0, y = 0, vy = 0, z = 12, speed = 0, slow = 1, timeScale = 1
 let dist = 0, score = 0, leavesN = 0, smashed = 0, streak = 0, lastLeaf = -9, combo = 1, area = 'বাড়ির গেট', mooT = 3
 let gap = 7, pagla = 0, ramT = 0, ramCd = 0, inv = 0, stumble = 0, squash = 0, dustT = 0, runT = 0, shoutT = 3
 let nextRow = 0, nextGate = 0, nextChili = 0, rowNo = 0, shake = 0, jumpBuffer = 0, wasAir = false
-let objs = [], debris = [], chunks = new Map(), hint = null
+let objs = [], debris = [], chunks = new Map(), hint = null, turnObj = null, turnSwipe = 0, camYaw = 0
 let best = 0, tutorialDone = false
 let myName = ''
 try { myName = localStorage.getItem('lalu.name') || ''; best = +localStorage.getItem('lalu.best2') || 0; tutorialDone = localStorage.getItem('lalu.tut2') === '1' } catch {}
@@ -120,6 +126,7 @@ const INFO = {
 // what each area throws at Lalu
 const POOL = {
   galli: { jump: ['fuchka', 'bench', 'fuchka', 'dig'], solid: ['rickshaw', 'cng', 'garbage'], moving: ['rickshaw', 'cng', 'legun'], soft: ['streamer', 'reporter', 'hawker', 'band'], critter: 'crow' },
+  bridge: { jump: ['dig', 'sacks'], solid: ['legun', 'cng'], moving: ['bus', 'cng', 'legun'], soft: ['reporter', 'streamer'], critter: 'crow' },
   haat: { jump: ['hay', 'bench', 'hay', 'fuchka'], solid: ['cowx', 'cowx', 'rickshaw'], moving: ['legun', 'rickshaw'], soft: ['dalal', 'dalal', 'streamer', 'reporter'], critter: 'goat' },
   ghat: { jump: ['sacks', 'bench', 'sacks', 'dig'], solid: ['legun', 'rickshaw', 'garbage'], moving: ['rickshaw', 'legun'], soft: ['porter', 'porter', 'streamer', 'hawker'], critter: 'crow' },
   highway: { jump: ['dig', 'hay', 'sacks'], solid: ['truck', 'legun', 'cng'], moving: ['bus', 'truck', 'cng', 'legun'], soft: ['band', 'reporter'], critter: 'goat' }
@@ -160,6 +167,7 @@ const opening = [
   { at: 245, make: zz => { add('chili', 1, zz, { y: .9 }); fanAt(zz + 3) }, hint: '🌶 কাঁচা মরিচ খাও, লালু পাগলা হয়ে যাবে!' },
 ]
 function proceduralRow(zz, d) {
+  if (abs(d - TURN.at - 5) < 14) { leafLine(1, zz, 5); return } // keep the corner clear
   const h = hardness(d), P = POOL[biomeAt(d).name]
   // after the gentle start, rows tend to block the lane Lalu is in, so standing still doesn't work
   const aim = d > 300 && random() < .5 + h * .3
@@ -202,9 +210,13 @@ function spawnAhead() {
       nextRow -= lerp(24, 11, hardness(d)) + random() * 4
     }
   }
+  if (!turnObj && -TURN.at > z - 115) {
+    const j = D.makeJunction(TURN.text, TURN.dir); j.position.set(0, 0, -TURN.at - 5); scene.add(j)
+    turnObj = { kind: 'turn', o: j, x: 0, z: -TURN.at - 5, done: false }; objs.push(turnObj)
+  }
   while (nextGate > z - 115) {
-    const m = -nextGate, name = placeAfter(m - 1)[1]
-    const g = D.makeAreaBanner(name + ' • ' + bn(m) + ' মি')
+    const m = -nextGate, [, name, sub] = placeAfter(m - 1)
+    const g = D.makeRoadSign(name, sub)
     g.position.set(0, 0, nextGate); scene.add(g)
     objs.push({ kind: 'gate', o: g, x: 0, z: nextGate, done: false, m, area: name })
     nextGate = -placeAfter(m)[0]
@@ -217,7 +229,7 @@ function spawnChunks() {
   for (const [k, c] of chunks) if (k < first || k > last) { scene.remove(c); chunks.delete(k) }
   for (let i = first; i <= last; i++) if (!chunks.has(i)) {
     const c = new T.Group()
-    const b = biomeAt(i * D.CHUNK).name
+    const b = i * D.CHUNK === TURN.at ? 'corner' : biomeAt(i * D.CHUNK).name
     for (const s of [-1, 1]) c.add(chunkTpl(b, s, (i * 7 + (s > 0 ? 3 : 0)) % 6).clone())
     c.position.z = -i * D.CHUNK; scene.add(c); chunks.set(i, c)
   }
@@ -228,6 +240,7 @@ function chunkTpl(b, s, k) { const key = b + s + ':' + k; if (!tplCache.has(key)
 // ---------------- actions ----------------
 function setLane(dl) {
   if (state !== 'run' || paused) return
+  turnSwipe = dl
   const n = clamp(lane + dl, 0, 2)
   if (n === lane) { shake = .08; return }
   lane = n; A.play.whoosh()
@@ -335,7 +348,7 @@ function resetRun(fromIntro) {
   dist = score = leavesN = smashed = streak = 0; area = 'বাড়ির গেট'; biome = BIOMES[0]; skyCol.set(biome.sky); for (const k in skies) skies[k].visible = k === 'galli'; combo = 1; runT = 0; lastLeaf = -9; shoutT = 2
   gap = fromIntro ? 6 : 8
   z = fromIntro ? 1 : 0; speed = fromIntro ? 7 : 4
-  nextRow = -opening[0].at; rowNo = 0; nextGate = -100; nextChili = 330; hint = null
+  nextRow = -opening[0].at; rowNo = 0; nextGate = -100; nextChili = 330; hint = null; turnObj = null; turnSwipe = 0
   spawnAhead()
 }
 function setState(s) { state = s; stateT = 0; document.body.dataset.state = s }
@@ -358,7 +371,7 @@ function beginRun(fromIntro) {
 function headline() {
   const where = area
   const lines = [
-    `${where}-এর গলিতে কোরবানির গরুর ${bn(Math.floor(dist))} মিটার দৌড়!`,
+    `${where} পর্যন্ত কোরবানির গরুর ${bn(Math.floor(dist))} মিটার দৌড়!`,
     `${bn(smashed)} দোকান লণ্ডভণ্ড করে ${where} পর্যন্ত লালু`,
     `ঈদের আগে ${where}-এ ভাইরাল লালু, ভিউ ${views(score)}`,
   ]
@@ -580,6 +593,17 @@ function runFrame(dt) {
     }
     if (ob.done) continue
     if (ob.kind === 'gate') { if (z < ob.z) passGate(ob); continue }
+    if (ob.kind === 'turn') {
+      const ahead = z - ob.z
+      if (ahead < 34 && !ob.asked) { ob.asked = true; turnSwipe = 0; showHint((TURN.dir > 0 ? '👉 ডানে মোড়! ' : '👈 বাঁয়ে মোড়! ') + TURN.text); A.play.bell() }
+      if (ahead < 0) {
+        ob.done = true
+        if (turnSwipe === TURN.dir) { score += 20; popup('সাবাশ! ঢাকার রাস্তা চেনো! +২০', null, 'combo', 1.4); A.play.fanfare() }
+        else popup('➡️ ' + TURN.text, null, 'fun', 1.2)
+        camYaw = TURN.dir * .9; A.play.whoosh(); $('hint').hidden = true
+      }
+      continue
+    }
     if (ob.kind === 'crow') { if (abs(ob.z - z) < 7 && abs(ob.x - x) < 3) crowScare(ob); continue }
     if (ob.kind === 'fan') { if (abs(ob.z - z) < 6) { ob.done = true; ob.cheer = 1.2; if (random() < .6) popup(pick(['ভাইরে ভাই!', 'গরু পালাইছে!', 'ভিডিও কর!', 'কার গরু রে?', 'সাবধান!', 'হাহাহা!']), new T.Vector3(ob.x, 3, ob.z), 'shout', .9) } continue }
     if (ob.soft && !ob.passed && ob.z > z && abs(ob.x - x) < 3.4 && abs(ob.x - x) > ob.w + .45) passLive(ob)
@@ -611,7 +635,8 @@ function runFrame(dt) {
   cam.position.set(cx + (random() - .5) * shake * .6, up + y * .3 + (random() - .5) * shake * .6, z + back)
   const fov = (portrait ? 70 : 58) + (speed - START_SPEED) * .5 + (pagla > 0 ? 6 : 0)
   cam.fov += (fov - cam.fov) * min(1, dt * 3); cam.updateProjectionMatrix()
-  cam.lookAt(cx * .8, 1.3 + y * .3, z - 8)
+  camYaw *= Math.exp(-dt * 2.2)
+  cam.lookAt(cx * .8 + camYaw * 9, 1.3 + y * .3, z - 8)
 }
 let rawDtGuess = 1 / 60
 
@@ -655,7 +680,10 @@ function flingVehicle(ob) {
 }
 function passGate(ob) {
   ob.done = true; score += 25; area = ob.area
-  A.play.fanfare(); popup('📍 ' + area + ' • সাবাশ লালু!', null, 'combo', 1.6)
+  const bigPlace = [640, 1200, 1700, 1800, 3300].includes(ob.m) // a new area or a famous stop gets the full celebration
+  popup('📍 ' + area, null, bigPlace ? 'combo' : 'fun', 1.4)
+  if (!bigPlace) { A.play.pling(4); return }
+  A.play.fanfare(); if (ob.m === 1200) A.play.moo(.8)
   for (const s of [-1, 1]) burst(new T.Vector3(s * 4, 5, ob.z), { n: 35, colors: [0xff4f6d, 0xffd23c, 0x23b58a, 0x4f8bff, 0xffffff], speed: 5, up: 4, size: .13, life: 2.2, flat: true, grav: 5, vz: -speed * .5 })
 }
 function caughtFrame(dt) {

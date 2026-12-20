@@ -10,8 +10,8 @@ with sync_playwright() as w:
   p.goto(pathlib.Path('index.html').resolve().as_uri()+'#test');p.wait_for_timeout(300)
   st=lambda n:p.evaluate(f'()=>{{for(let i=0;i<{n};i++)lalu.frame(1/30)}}')
   p.evaluate('lalu.start()');st(15);p.evaluate('lalu.skip()');st(10)
-  for d in [450,760,1350,1950]:
-   p.evaluate(f'lalu.cheat({{d:{d},gap:13}})');st(50)
+  for d in [560,760,1350,1720,1950]:
+   p.evaluate(f'lalu.cheat({{d:{d},gap:13}})');st(int(os.environ.get('ST','50')))
    p.evaluate('lalu.cheat({gap:13})');p.evaluate('lalu.render()');p.screenshot(path=f'shots/b_{name}_{d}.png')
   p.evaluate('lalu.cheat({gap:0.3})');st(80);p.evaluate('lalu.render()');p.screenshot(path=f'shots/b_{name}_over.png')
   print(name,errs[:3])

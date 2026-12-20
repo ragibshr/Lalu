@@ -65,12 +65,12 @@ function mat(kind, draw, rx, ry) {
 // side: 1 or -1 builds the road (once, from the right-hand chunk) and that side's ground; 0 builds both sides
 export function roadPlane(p, biome, z0, len, side = 0) {
   if (side >= 0) {
-    const m = new T.Mesh(new T.PlaneGeometry(ROAD_W + 1.4, len), mat('r' + biome, roadDraw[biome], 1, len / TILE))
+    const m = new T.Mesh(new T.PlaneGeometry(ROAD_W + 1.4, len), mat('r' + biome, roadDraw[biome], 1, 2))
     m.rotation.x = -PI / 2; m.position.set(0, 0, z0 - len / 2); m.userData.keep = true; p.add(m)
   }
   for (const s of side ? [side] : [-1, 1]) {
     if (biome === 'ghat' && s < 0) continue // the river is there
-    const g = new T.Mesh(new T.PlaneGeometry(60, len), mat('s' + biome, sideDraw[biome], 6, len / TILE))
+    const g = new T.Mesh(new T.PlaneGeometry(60, len), mat('s' + biome, sideDraw[biome], 6, 2))
     g.rotation.x = -PI / 2; g.position.set(s * (ROAD_W / 2 + .7 + 30), -.03, z0 - len / 2); g.userData.keep = true; p.add(g)
   }
 }
@@ -187,15 +187,15 @@ function eidLights(p, z) {
   const m = q.children[0]; m.material = new T.MeshBasicMaterial({ vertexColors: true }); m.userData.keep = true; q.userData.keep = true
   return q
 }
-function galliChunk(s, k) {
+function galliChunk(s, k, gap = 0) {
   const root = new T.Group(), p = group(root), b = group(root)
-  let zc = 0
+  let zc = -gap // leave an open corner for a cross street
   while (zc > -CHUNK + 2) {
     const len = Math.min(6 + Math.floor(rand() * 4), CHUNK + zc)
     building(b, s, zc, len, wallColors[Math.floor(rand() * wallColors.length)], rand() < .55)
     zc -= len
   }
-  if (s > 0) wires(p, -4)
+  if (s > 0) wires(p, -4 - Math.max(0, -zc > 0 ? 0 : 0))
   if (s > 0 && k % 2 === 0) eidLights(root, -18)
   // street clutter at the road edge
   if (k % 3 === 0) { // tea stall bench + kettle on a little stove
@@ -239,8 +239,8 @@ function haatChunk(s, k) {
   return root
 }
 
-// ---------- নদীর ঘাট: river and boats on the left, warehouses (আড়ত) on the right ----------
-const godowns = ['চালের আড়ত', 'মেসার্স রহমান ট্রেডার্স', 'মাছের আড়ত', 'লঞ্চ টিকিট কাউন্টার', 'কুলি সর্দার অফিস']
+// ---------- বেড়িবাঁধ: the embankment road with the Turag river and boats on the left, sand/brick depots on the right ----------
+const godowns = ['ইটের আড়ত', 'মেসার্স রহমান ট্রেডার্স', 'বালুর গদি', 'বেড়িবাঁধ টি স্টল', 'মাঝি ভাইয়ের হোটেল']
 let godIdx = 0
 function ghatChunk(s, k) {
   const root = new T.Group(), p = group(root)
@@ -254,11 +254,11 @@ function ghatChunk(s, k) {
       oval(b, 0x6b4a2e, 0, .2, 0, .9, .35, 3.2)
       const roof = mesh(b, new T.CylinderGeometry(.9, .9, 2.2, 10, 1, true, 0, PI), 0x3a3a3a, 0, .5, .2); roof.rotation.z = PI / 2; roof.rotation.y = PI / 2
     }
-    if (k % 2 === 0) { // a big launch
-      const L = group(p, -EDGE - 16, -.4, -15)
-      box(L, 0xffffff, 0, 1, 0, 5, 2, 16); box(L, 0xffffff, 0, 2.6, 0, 4.4, 1.2, 13); box(L, 0x2a6fd6, 0, 3.5, 0, 3.6, .9, 8)
-      box(L, 0xd8342c, 0, .4, 0, 5.02, .4, 16.02)
-      for (let i = 0; i < 10; i++) box(L, 0x2a3a4a, 2.21, 2.6, -5.5 + i * 1.2, .03, .5, .7)
+    if (k % 2 === 0) { // a bulkhead barge loaded with bricks (বাল্কহেড)
+      const L = group(p, -EDGE - 14, -.45, -15)
+      box(L, 0x3a3f45, 0, .3, 0, 5, .9, 16); box(L, 0xd8342c, 0, .78, 0, 5.02, .08, 16.02)
+      for (let i = 0; i < 4; i++) box(L, 0xb5553a, 0, 1.2, -6 + i * 4, 4, .8 + (i % 2) * .4, 3.4) // brick heaps
+      box(L, 0x2a6fd6, 0, 1.4, 7.2, 2.4, 1.4, 1.4)
     }
   } else {
     let zc = 0
@@ -274,7 +274,7 @@ function ghatChunk(s, k) {
   if (k % 2 === 0) box(p, s * 0 + 0x8a5a2b, s * (EDGE - .6), .5, -20, .7, 1, 1.5) // crate stack
   compact(p)
   if (s > 0) { const g = sign(root, godowns[godIdx++ % godowns.length], '#1c4f86', s * (EDGE - .05), 3.6, -6, 3.2, .8); g.rotation.y = -s * PI / 2 }
-  if (s < 0 && k % 3 === 0) { const g = sign(root, 'সদরঘাট লঞ্চ টার্মিনাল', '#0b6b3a', -EDGE + .3, 3, -20, 3.6, .9); g.rotation.y = PI / 2; box(root, 0x6d6d70, -EDGE + .2, 1.3, -20, .15, 2.6, .15) }
+  if (s < 0 && k % 3 === 0) { const g = sign(root, 'তুরাগ নদী', '#1c4f86', -EDGE + .3, 3, -20, 3.6, .9); g.rotation.y = PI / 2; box(root, 0x6d6d70, -EDGE + .2, 1.3, -20, .15, 2.6, .15) }
   roadPlane(root, 'ghat', 0, CHUNK, s)
   return root
 }
@@ -300,8 +300,27 @@ function highwayChunk(s, k) {
   roadPlane(root, 'highway', 0, CHUNK, s)
   return root
 }
+// ---------- আমিনবাজার ব্রিজ: concrete parapets and lamp posts, the river far below on both sides ----------
+function bridgeChunk(s, k) {
+  const root = new T.Group(), p = group(root)
+  box(p, 0xc9c4ba, s * (ROAD_W / 2 + .45), .55, -15, .5, 1.1, CHUNK)
+  box(p, 0xb3aea4, s * (ROAD_W / 2 + .45), 1.12, -15, .62, .1, CHUNK)
+  for (let z = -3; z > -CHUNK; z -= 10) { box(p, 0x8d8a84, s * (ROAD_W / 2 + .5), 3.2, z, .15, 4.2, .15); box(p, 0x8d8a84, s * (ROAD_W / 2 - .1), 5.2, z, 1.2, .1, .1); box(p, 0xfff3b0, s * (ROAD_W / 2 - .65), 5.1, z, .4, .12, .25) }
+  box(p, 0x9c978e, s * (ROAD_W / 2 + .3), -3, -15, 1.2, 6, 2) // pier
+  compact(p)
+  const water = new T.Mesh(new T.PlaneGeometry(120, CHUNK), new T.MeshStandardMaterial({ color: 0x5b8fa0, roughness: .2, metalness: .2 }))
+  water.rotation.x = -PI / 2; water.position.set(s * 60, -7, -15); water.userData.keep = true; root.add(water)
+  if (s > 0) {
+    const m = new T.Mesh(new T.PlaneGeometry(ROAD_W + 1.4, CHUNK), mat('rhighway', roadDraw.highway, 1, 2))
+    m.rotation.x = -PI / 2; m.position.set(0, 0, -15); m.userData.keep = true; root.add(m)
+    box(root, 0x8f8a84, 0, -.4, -15, ROAD_W + 1.4, .8, CHUNK) // deck edge
+  }
+  if (k % 3 === 0 && s < 0) { const b = sign(root, 'তুরাগ নদী', '#1c4f86', s * (ROAD_W / 2 + .5), 1.9, -10, 2, .5); b.rotation.y = PI / 2 }
+  return root
+}
 export function makeChunk(biome, s, k) {
-  return { galli: galliChunk, haat: haatChunk, ghat: ghatChunk, highway: highwayChunk }[biome](s, k)
+  if (biome === 'corner') return galliChunk(s, k, 11)
+  return { galli: galliChunk, haat: haatChunk, ghat: ghatChunk, bridge: bridgeChunk, highway: highwayChunk }[biome](s, k)
 }
 
 // ---------- overhead area banner (milestone) ----------
@@ -313,6 +332,28 @@ export function makeAreaBanner(text) {
   eidLights(o, .3)
   const a = sign(o, text, '#0b6b3a', 0, 4.8, .06, 4.6, 1.1); a.rotation.y = 0
   const b = sign(o, text, '#0b6b3a', 0, 4.8, -.06, 4.6, 1.1); b.rotation.y = PI
+  return o
+}
+
+// Green Bangladesh road sign on a gantry over the road (street names come from OpenStreetMap).
+export function makeRoadSign(text, sub) {
+  const o = new T.Group()
+  for (const s of [-1, 1]) box(o, 0x8d8a84, s * (EDGE - .3), 3.2, 0, .2, 6.4, .2)
+  box(o, 0x8d8a84, 0, 6.2, 0, EDGE * 2, .15, .15)
+  compact(o)
+  const a = sign(o, text, '#0a6b3a', 0, 5.3, .08, 5.2, 1.2); a.rotation.y = 0
+  if (sub) { const b = sign(o, sub, '#0a6b3a', 0, 4.4, .08, 3.6, .6); b.rotation.y = 0 }
+  return o
+}
+// A T-junction: a cross street and a big arrow showing which way the real road turns.
+export function makeJunction(text, dir) {
+  const o = new T.Group()
+  const m = new T.Mesh(new T.PlaneGeometry(60, ROAD_W), mat('rgalli', roadDraw.galli, 1, 1))
+  m.rotation.x = -PI / 2; m.rotation.z = PI / 2; m.position.set(0, .005, 0); o.add(m)
+  for (const s of [-1, 1]) box(o, 0x8d8a84, s * (EDGE - .3), 2.5, 8, .2, 5, .2)
+  const board = group(o, dir * 1.2, 0, 8)
+  box(board, 0xffffff, 0, 3.6, -.02, 4.4, 1.6, .05)
+  const arrow = sign(board, (dir > 0 ? '→ ' : '← ') + text, '#0a6b3a', 0, 3.6, .06, 4.2, 1.4); arrow.rotation.y = 0
   return o
 }
 
