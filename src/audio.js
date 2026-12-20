@@ -71,6 +71,12 @@ export const play = {
   fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone('triangle', f, f, i > 3 ? .35 : .14, .13, i * .1)) },
   hit() { tone('square', 300, 80, .25, .1); this.thud() },
   caught() { [392, 349, 311, 262].forEach((f, i) => tone('triangle', f, f * .97, .3, .15, i * .22)) },
+  bell() { for (let i = 0; i < 2; i++) { tone('sine', 2350, 2350, .18, .1, i * .13); tone('sine', 3120, 3120, .14, .05, i * .13) } },
+  horn() { tone('square', 415, 415, .28, .06); tone('square', 440, 440, .28, .06); tone('square', 415, 415, .2, .05, .34); tone('square', 440, 440, .2, .05, .34) },
+  siren() { for (let i = 0; i < 3; i++) { tone('sine', 650, 1150, .35, .09, i * .7); tone('sine', 1150, 650, .35, .09, i * .7 + .35) } },
+  shutter() { noise(.04, .4, 'highpass', 3000, 3000); noise(.05, .3, 'highpass', 2500, 2500, .07) },
+  like() { tone('sine', 1320, 1760, .09, .08); tone('sine', 1760, 2200, .09, .06, .06) },
+  shout() { noise(.25, .18, 'bandpass', 900, 600, 0, sfx, 3); noise(.2, .15, 'bandpass', 1100, 700, .25, sfx, 3) },
   start() { [392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, .16, .12, i * .08)) }
 }
 play.combo = n => [0, 4, 7].forEach((s, i) => { const f = 660 * Math.pow(2, (s + n) / 12); tone('sine', f, f, .12, .1, i * .05) })

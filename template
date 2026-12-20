@@ -1,4 +1,4 @@
-<!doctype html><html lang=bn><meta charset=utf-8><title>লালু পালাচ্ছে!</title><meta name="claude:search" content="A cheerful 3D endless runner game in Bangla. A red bull named Lalu breaks out of a village market and runs down a country road while his owner chases; swipe or use arrow keys to switch lanes, jump hay bales, headbutt crates and eat chili for a fire-powered frenzy. Similar to Subway Surfers or Temple Run, with low-poly village scenery.">
+<!doctype html><html lang=bn><meta charset=utf-8><title>লালু পালাচ্ছে!</title><meta name="claude:search" content="A funny 3D endless runner in Bangla set in the narrow lanes of Dhaka at Eid-ul-Adha. Lalu, a newly bought Kurbani bull, breaks free and runs through the galli past fuchka carts, tea stalls, rickshaws, CNGs, police and people going Facebook Live while his owner chases. Swipe to dodge, jump and headbutt; score is counted in views. Like Subway Surfers with a Bangladeshi street-life twist.">
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#0d3b3a">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -49,21 +49,31 @@ body:not([data-state=run]) .run-only{display:none!important}
 #title .card{background:#0f3b3add}
 @media(min-width:900px){.card{font-size:20px;padding:34px 44px}.top{zoom:1.2}}
 #keys{font-size:13px;opacity:.85;line-height:1.6}
-#o-score{font-size:48px;color:#ffd84a}
+#o-score{font-size:34px;color:#ffd84a;margin-top:8px}
+#views{font-size:11px;opacity:.85;margin-top:-2px}
+.story{color:#ffe8a8}
+.paper{background:#f6efdf;color:#2a2420;border-color:#2a2420;box-shadow:0 8px #0006;max-width:min(92vw,460px)}
+.paper .mast{font-size:24px;font-weight:900;border-bottom:3px double #2a2420;padding-bottom:6px;margin-bottom:10px}
+.paper .mast small{font-size:12px;font-weight:600;opacity:.7}
+.paper h2{margin:4px 0 8px;font-size:clamp(20px,5.4vw,28px);line-height:1.25}
+.paper #o-score{color:#b3261e}
+.paper p{color:#3a332c}
+.pop.react{font-size:30px;text-shadow:none}
+.pop.shout{font-size:19px;color:#2a2420;background:#fffdf3;padding:3px 10px;border-radius:14px;border:2px solid #2a2420;text-shadow:none}
 #skip{position:absolute;bottom:4%;width:100%;text-align:center;font-size:14px;opacity:.85;pointer-events:none}
 body:not([data-state=intro]) #skip{display:none}
 </style>
 <div id=lines></div><div id=danger></div><div id=pops></div>
 <div class="top run-only">
  <div><button id=pause class=pill aria-label="বিরতি">❚❚</button><button id=mute class=pill aria-label="শব্দ">🔊</button></div>
- <div id=board class=pill><div id=score>০</div><div id=meta></div></div>
+ <div id=board class=pill><div id=score>০</div><div id=views>👁 ভিউ</div><div id=meta></div></div>
  <div id=chase class=pill><small>মালিক</small><div class=bar></div><span id=owner>🧔</span><span class=lalu>🐂</span></div>
 </div>
 <div id=combo class=run-only></div><div id=pagla hidden></div>
 <div id=hint hidden></div>
 <button id=jumpBtn class="ctl run-only">⬆ লাফ</button><button id=ram class="ctl run-only">🐂 গুঁতা</button>
 <div id=skip>ছুঁয়ে দিলে সরাসরি দৌড় শুরু</div>
-<div id=title class=screen><div class=card><h1>লালু পালাচ্ছে!</h1><p>হাট থেকে পালাও, মালিককে ফাঁকি দাও!<br>ঘাস খাও 🌿 বাক্স ভাঙো 📦 মরিচ খেয়ে পাগলা হও 🌶</p><p id=best></p><button id=play class=go>খেলো ▶</button><p id=keys>← → লেন · ↑ / Space লাফ · ↓ / F গুঁতা · P বিরতি</p></div></div>
-<div id=over class=screen hidden><div class=card><h1>ধরা পড়েছ!</h1><div id=o-score></div><p id=o-stats></p><p id=o-best></p><button id=again class=go>আবার দৌড়াও ↻</button></div></div>
+<div id=title class=screen><div class=card><h1>লালু পালাচ্ছে!</h1><p class=story>ঈদের আগের দিন। নতুন কেনা কোরবানির গরু লালু দড়ি ছিঁড়ে ঢাকার গলিতে!</p><p>ফুচকার গাড়ি ভাঙো 💥 রিকশা-সিএনজি কাটাও 🛺<br>কাঁঠাল পাতা খাও 🌿 লাইভে ভাইরাল হও 📱</p><p id=best></p><button id=play class=go>খেলো ▶</button><p id=keys>← → লেন · ↑ / Space লাফ · ↓ / F গুঁতা · P বিরতি</p></div></div>
+<div id=over class=screen hidden><div class="card paper"><div class=mast>দৈনিক লালু বার্তা <small>• ঈদ বিশেষ সংখ্যা</small></div><h2 id=o-head></h2><div id=o-score></div><p id=o-stats></p><p id=o-best></p><button id=again class=go>আবার দৌড়াও ↻</button></div></div>
 <div id=paused class=screen hidden><div class=card><h1>বিরতি</h1><button id=resume class=go>চালিয়ে যাও ▶</button></div></div>
 <script>

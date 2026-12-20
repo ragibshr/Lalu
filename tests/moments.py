@@ -15,7 +15,7 @@ with sync_playwright() as w:
   p.evaluate('lalu.skip()');st(30);shot('start')
   p.evaluate('lalu.cheat({gap:4})');st(4);shot('owner')
   p.evaluate('lalu.cheat({gap:13,pagla:5})');st(30);shot('pagla')
-  p.evaluate('lalu.cheat({pagla:0})');p.evaluate('lalu.cheat({d:1300})');st(60);shot('late')
+  p.evaluate('lalu.cheat({pagla:0})');p.evaluate('lalu.cheat({d:1300})');st(90);shot('late')
   p.evaluate('lalu.cheat({gap:0.5})');st(70);shot('over')
   print(name,errs)
  b.close()

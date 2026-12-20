@@ -24,8 +24,11 @@ export function compact(root){
  g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
  let colors=new Float32Array(g.attributes.position.count*3)
  for(let i=0;i<colors.length;i+=3)o.material.color.toArray(colors,i)
- g.setAttribute('color',new T.BufferAttribute(colors,3));pieces.push(g)})
- root.children.filter(o=>!o.userData.keep).forEach(o=>o.removeFromParent());root.add(new T.Mesh(mergeGeometries(pieces),new T.MeshStandardMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})))
+ g.setAttribute('color',new T.BufferAttribute(colors,3))
+ for(const k of Object.keys(g.attributes))if(!['position','normal','color'].includes(k))g.deleteAttribute(k)
+ g.morphAttributes={};pieces.push(g)})
+ root.children.filter(o=>!o.userData.keep).forEach(o=>o.removeFromParent());if(!pieces.length)return
+ root.add(new T.Mesh(mergeGeometries(pieces),new T.MeshStandardMaterial({flatShading:true,vertexColors:true,side:T.DoubleSide})))
 }
 const signs=new Map()
 // Wooden board with Bangla text, drawn on a canvas.
