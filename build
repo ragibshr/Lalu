@@ -1,4 +1,4 @@
 set -e
-npx --no-install esbuild main.js --bundle --minify --outfile=bundle.js
-cat template bundle.js > Lalu-Chase.html
-echo '</script></html>' >>Lalu-Chase.html
+npx --no-install esbuild src/main.js --bundle --minify --outfile=bundle.js
+cat template bundle.js > index.html
+echo '</script></html>' >> index.html

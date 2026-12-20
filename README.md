@@ -1,15 +1,43 @@
-# গরু ছুটছে! 🐂
+# লালু পালাচ্ছে! 🐂
 
-লালুকে নিয়ে বাজারের পাঁচটি সোনালি গেট পার হও। মালিক আর পাঁচজন ধাওয়াকারীর হাত থেকে বাঁচতে বাক্স ভাঙো আর খড়ের গাদা টপকে যাও।
+হাট থেকে লালু বেড়া ভেঙে পালায়, তারপর গ্রামের রাস্তায় দৌড় শুরু। মালিক পেছনে তাড়া করছে!
+ঘাস খাও 🌿, বাক্স ভাঙো 📦, খড়ের গাদা টপকাও, ভ্যান এড়াও, আর ঝাল মরিচ 🌶 খেয়ে পাগলা হয়ে যাও।
 
-## Step 07
+## খেলা
 
-Open Lalu-Chase.html in a WebGL 2 browser. All game assets are bundled for offline play. Use the joystick, sprint and jump buttons on a phone. Drag the view to rotate. On desktop use WASD, Shift, Space and Escape.
+`index.html` যেকোনো আধুনিক ব্রাউজারে খোলো (ফোন বা কম্পিউটার)। সব কিছু এক ফাইলে, ইন্টারনেট লাগে না।
 
-## Development
+| কাজ | ফোন | কিবোর্ড |
+|---|---|---|
+| লেন বদলাও | বাঁয়ে / ডানে সোয়াইপ | ← → বা A D |
+| লাফ | উপরে সোয়াইপ বা "লাফ" বাটন | ↑ / W / Space |
+| গুঁতা (বাক্স ভাঙে) | নিচে সোয়াইপ বা "গুঁতা" বাটন | ↓ / S / F |
+| বিরতি | ❚❚ বাটন | P / Esc |
 
-Use Node 22 and run `npm ci`, then `bash build`. The build combines main.js and template into Lalu-Chase.html. The runtime uses the procedural model in main.js. The separate assets/Lalu.glb is the earlier animated model for editing.
+ধাক্কা খেলে মালিক কাছে চলে আসে (উপরে ডানে "মালিক" মিটার)। পরিষ্কার দৌড়ালে সে আবার পিছিয়ে পড়ে।
 
-The optional Python Playwright smoke tests test.py, verify.py and chase_test.py expect Chromium at /tmp/chromium. Adjust executable_path for your local browser.
+## কঠিনতা কীভাবে বাড়ে
 
-Turning sensitivity is pending laptop playtesting. Use F for a forward headbutt (3s), K for a rear kick (5s), H for a radial moo (10s) and R for an eight-second frenzy at full charge. Gates and crates grant 25% each, and each affected pursuer adds 12%. Run python power_test.py to check the abilities.
+- প্রথম ~২৫০ মিটার সাজানো: প্রতিবার একটা নতুন জিনিস শেখায় (লেন, লাফ, গুঁতা, মুরগি, কাদা, মরিচ)। প্রথমবার খেললে ইশারা দেখায় আর বাধার কাছে সময় একটু ধীর হয়।
+- গতি ৮.৫ মি/সে থেকে ধীরে ধীরে ~২১ মি/সে পর্যন্ত বাড়ে (`speedAt` in `src/main.js`)।
+- ৪৫০ মিটারের পরে একসাথে দুটো বাধা, ৫৫০-এর পরে ভ্যান, ৯০০-এর পরে সামনে থেকে আসা ভ্যান।
+- ধাক্কার শাস্তিও বাড়ে (`hitCost`)। সব টিউনিং সংখ্যা `src/main.js`-এর শুরুতে।
+
+## কোড
+
+```
+src/main.js    গেমের নিয়ম, ইন্ট্রো, স্পন, ক্যামেরা, ইনপুট
+src/lalu.js    লালুর মডেল আর হাঁটা/দৌড়ের পোজ
+src/people.js  মালিক ও হাটের মানুষ
+src/haat.js    হাটের দোকান ও গরু
+src/props.js   বাধা, ঘাস, মরিচ, রাস্তা, রাস্তার পাশের দৃশ্য
+src/fx.js      পার্টিকেল (ধুলো, কনফেটি, পালক) আর ভাসমান লেখা
+src/audio.js   সব সাউন্ড আর মিউজিক (কোডে তৈরি, কোনো ফাইল লাগে না)
+template       HTML আর CSS (HUD, স্ক্রিন)
+```
+
+বিল্ড: Node 22, তারপর `npm install` আর `bash build` → `index.html`।
+
+টেস্ট (ঐচ্ছিক): `pip install playwright`, তারপর `CHROME=/path/to/chrome python tests/bot.py index.html bot 5400` — একটা রোবট খেলে দেখে কত দূর যায়। `tests/moments.py` গুরুত্বপূর্ণ মুহূর্তের স্ক্রিনশট `shots/`-এ রাখে।
+
+`assets/Lalu.glb` পুরোনো অ্যানিমেটেড মডেল, শুধু এডিটিং-এর জন্য; গেম এটা ব্যবহার করে না।

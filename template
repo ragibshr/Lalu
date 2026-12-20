@@ -1,39 +1,69 @@
-<!doctype html><html lang=bn><meta charset=utf-8><title>লালু • লালুর হাট</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!doctype html><html lang=bn><meta charset=utf-8><title>লালু পালাচ্ছে!</title>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#0d3b3a">
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}body{margin:0;overflow:hidden;font:bold 16px system-ui;color:white;background:#93dfe9;--u:clamp(98px,30vmin,155px)}canvas{display:block}button,#hud,#stick{position:absolute;background:#123a3bee;color:white;border:2px solid #fff9;border-radius:32px;font:inherit;box-shadow:0 4px 0 #16303855;cursor:pointer}#hud,#pause,#reset{top:max(14px,env(safe-area-inset-top));height:47px;padding:0 14px;display:flex;align-items:center;gap:10px}#hud{left:4%}#pause,#reset{right:4%;width:47px;justify-content:center;font: bold 21px Arial}#reset{margin-right:56px}b{color:#ffdf6f}#stick,#run,#jump{bottom:max(6%,env(safe-area-inset-bottom));border-radius:50%}#stick{left:6%;width:var(--u);height:var(--u);background:#14382855;display:grid;place-items:center;border:3px solid #fffc}#stick:before{content:'';position:absolute;inset:13%;border-radius:50%;border:2px dashed #ffffff70}#knob{width:47%;height:47%;border-radius:50%;background:#fff8dc;border:5px solid #135453;box-shadow:0 4px 0 #1236}#jump,#run{right:5%;width:calc(var(--u)*.65);height:calc(var(--u)*.65);font-size:19px;border:3px solid #fff6dc;background:#ffbd32;color:#432315;box-shadow:0 5px #9d4a16}#run{margin-right:calc(var(--u)*.73);background:#047e78;color:white;box-shadow:0 5px #164d42}#run.on,button:active{transform:translateY(4px);filter:brightness(1.25)}#note{position:absolute;top:19%;left:50%;transform:translateX(-50%);padding:7px 15px;border-radius:25px;background:#15352de0;white-space:nowrap;pointer-events:none;font-size:14px}#note:empty{display:none}#help{position:absolute;bottom:2%;text-align:center;width:100%;pointer-events:none;text-shadow:0 1px 4px #254520}@media(pointer:coarse),(max-width:780px){#help{display:none}}@media(max-height:500px){#note{top:5%;font-size:12px}}
-
-#hud{height:61px;display:grid;grid-template-columns:auto 68px;gap:2px 7px;padding:6px 11px;border-radius:18px;font-size:14px}
-meter{width:68px;height:17px}meter::-webkit-meter-bar{background:#355955;border:0}meter::-webkit-meter-optimum-value{background:#ff645f}#energy::-webkit-meter-optimum-value{background:#ffc53c}
-#stats{position:absolute;top:max(14px,env(safe-area-inset-top));right:4%;background:#123a3bf2;border:2px solid #fff9;padding:6px 14px;border-radius:18px;font-size:14px;line-height:22px;min-width:100px;text-align:center}
-#pause,#reset,#full{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 68px);height:40px;width:40px;margin:0;background:#123a3bdb;padding:0;display:grid;place-items:center;font:700 21px Arial}
-#reset{right:calc(4% + 46px)}#full{left:4%}#full[hidden]{display:none}
-#note{top:max(22%,132px);font-size:13px}#pointer{position:absolute;top:35%;left:50%;pointer-events:none;background:#103937df;color:#ffcf45;border:2px solid #fff8bc;padding:6px 10px;border-radius:24px;font-size:14px}
-#stick,#jump,#run{bottom:calc(5% + env(safe-area-inset-bottom))}
-@media(orientation:portrait){body{--u:clamp(103px,33vw,164px)}#stick{left:5%}#jump,#run{height:calc(var(--u)*.66);width:calc(var(--u)*.66)}#jump{bottom:calc(12% + env(safe-area-inset-bottom))}#run{margin-right:calc(var(--u)*.59)}}
-@media(orientation:landscape){#pause,#reset,#full{top:max(18px,env(safe-area-inset-top))}#pause{right:calc(4% + 109px)}#reset{right:calc(4% + 155px)}#full{left:calc(4% + 137px)}#note{top:25%}}
-
-
-@media(max-width:355px){div:has(> #total){top:87px!important}}@media(orientation:landscape) and (max-width:830px){div:has(> #total){top:auto!important;bottom:4%}}
-
-#near{position:absolute;bottom:23%;left:50%;transform:translateX(-50%);padding:6px 13px;border-radius:25px;background:#103936e8;white-space:nowrap;pointer-events:none;font-size:14px}
-#finish:not([hidden]){position:absolute;inset:0;background:#092827a6;display:grid;place-items:center}
-#finish section{border-radius:28px;border:4px solid #fff3ca;text-align:center;background:#164442;padding:24px;box-shadow:0 8px #062828}
-#finish h1{color:#ffda67;margin:0}#retry{position:static;background:#ffca39;color:#472710;padding:10px 25px}
-@media(orientation:landscape){#near{bottom:13%}}
-
-#actions{position:absolute;bottom:calc(4% + env(safe-area-inset-bottom));right:3%;width:min(55%,268px);display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
-#actions button{position:static;margin:0;grid-column:span 2;border-radius:18px;width:auto;height:clamp(48px,7.3vh,67px);font-size:clamp(14px,4vw,18px);padding:0;border:2px solid #fffbd2}
-#actions #run,#actions #jump{grid-column:span 3;font-size:18px}
-#actions .waiting{background:#414647;color:#ffc887;font-size:13px}
-#ram{background:#b83d1b}#kick{background:#854493}#moo{background:#21659b}
-#rage{top:calc(max(14px,env(safe-area-inset-top)) + 69px);left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#cd3d14 var(--power),#14393d var(--power));font-size:14px;padding:7px 12px;white-space:nowrap}
-#rage.ready{border-color:#ffdf57;box-shadow:0 0 15px #ffa200}
-#near{bottom:max(23%,calc(116px + 5% + env(safe-area-inset-bottom)))}
-@media(max-width:355px){div:has(> #total){top:30px!important;left:51%!important;font-size:11px!important;padding:2px!important}#hud{left:1%;padding:6px}#stats{right:1%;min-width:83px}#rage{left:45%}}
-@media(orientation:landscape){#actions{width:31%}#actions button{height:clamp(43px,12vh,62px);font-size:15px}#near{bottom:12%;left:43%;font-size:12px}#rage{top:84px;left:13%}#note{top:30%}#help{font-size:12px}#stick{left:3%}}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;font:700 16px system-ui,sans-serif;color:#fff;background:#8fd8f5;--danger:0;--lines:0}
+canvas{display:block}
+button{font:inherit;cursor:pointer;border:0}
+[hidden]{display:none!important}
+.pill{background:#0f3b3aee;border:2px solid #fff9;border-radius:20px;box-shadow:0 4px 0 #0b262555}
+.top{position:absolute;top:max(10px,env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:0 3%;pointer-events:none}
+.top button{pointer-events:auto;width:44px;height:44px;margin-right:6px;color:#fff;font-size:18px}
+#board{text-align:center;padding:6px 18px;min-width:130px}
+#score{font-size:30px;line-height:1.05;color:#ffd84a;text-shadow:0 2px 0 #7a4b00}
+#meta{font-size:13px;opacity:.95}
+#combo{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 70px);left:50%;transform:translateX(-50%);font-size:22px;color:#ffe14d;text-shadow:0 2px 0 #a3420c;pointer-events:none}
+#chase{position:relative;width:118px;height:44px;padding:4px 8px}
+#chase .bar{position:absolute;left:10px;right:30px;top:24px;height:7px;border-radius:5px;background:#ffffff40}
+#chase small{position:absolute;top:2px;left:10px;font-size:11px;opacity:.9}
+#owner{position:absolute;top:13px;font-size:18px;transition:left .2s}
+#chase .lalu{position:absolute;right:6px;top:13px;font-size:18px}
+#chase.near{background:#a5231ff0;animation:blink .4s infinite alternate}
+@keyframes blink{to{transform:scale(1.06)}}
+#danger{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px #d1170f;opacity:calc(var(--danger)*.75)}
+#lines{position:absolute;inset:-20%;pointer-events:none;opacity:calc(var(--lines)*.55);background:repeating-conic-gradient(from 0deg at 50% 45%,#fff0 0deg 5deg,#ffffff55 5.5deg 6deg);-webkit-mask:radial-gradient(circle at 50% 45%,transparent 32%,#000 60%);mask:radial-gradient(circle at 50% 45%,transparent 32%,#000 60%);animation:spin 0.25s linear infinite}
+@keyframes spin{to{transform:rotate(3deg)}}
+#pagla{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 100px);left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#ff3b10,#ffa000);padding:5px 14px;border-radius:20px;border:2px solid #fff3c0;pointer-events:none}
+#hint{position:absolute;left:50%;top:max(24%,120px);transform:translateX(-50%);max-width:92%;text-align:center;padding:10px 18px;font-size:18px;background:#0f3b3af2;border:3px solid #ffe28a;border-radius:22px;pointer-events:none;animation:bob .7s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translate(-50%,-6px)}}
+.ctl{position:absolute;bottom:calc(5% + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;font-size:17px;border:3px solid #fff6dc;color:#fff}
+#jumpBtn{left:5%;background:#f2a516;color:#3b220d;box-shadow:0 5px #9d5a12}
+#ram{right:5%;background:#c2401c;box-shadow:0 5px #6e2410}
+#ram.wait{filter:grayscale(.7) brightness(.8)}
+.ctl:active{transform:translateY(4px)}
+body:not([data-state=run]) .run-only{display:none!important}
+@media (pointer:fine){.ctl{display:none}}
+#pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;left:0;top:0;white-space:nowrap;font-size:22px;color:#fff;text-shadow:0 2px 0 #0008,0 0 8px #0006}
+.pop.good{color:#c8ff6a}.pop.bad{color:#ff8a7a;font-size:28px}.pop.fun{color:#fff4b0}
+.pop.combo{font-size:30px;color:#ffe14d;-webkit-text-stroke:1.5px #6b2a05;text-shadow:0 3px 0 #a3420c}
+.pop.big{font-size:44px;color:#ffe14d;-webkit-text-stroke:2px #6b2a05;text-shadow:0 4px 0 #a3420c,0 0 12px #0005}
+.pop.warn{font-size:22px;color:#fff;background:#b3261e;padding:4px 14px;border-radius:16px;text-shadow:none}
+.screen{position:absolute;inset:0;display:grid;place-items:center;background:#06262599}
+.card{text-align:center;padding:26px 28px;border-radius:30px;background:#0f3b3af5;border:4px solid #ffe8a8;box-shadow:0 8px #052423;max-width:92vw}
+.card h1{margin:0;font-size:clamp(36px,9vw,58px);color:#ffd84a;text-shadow:0 4px 0 #a3420c;line-height:1.1}
+.card p{margin:10px 0}
+.go{margin-top:12px;padding:14px 34px;border-radius:30px;background:#ffc93c;color:#432315;font-size:22px;box-shadow:0 6px #9d5a12}
+.go:active{transform:translateY(4px);box-shadow:0 2px #9d5a12}
+#title{background:linear-gradient(#06262500,#062625aa)}
+#title .card{background:#0f3b3add}
+@media(min-width:900px){.card{font-size:20px;padding:34px 44px}.top{zoom:1.2}}
+#keys{font-size:13px;opacity:.85;line-height:1.6}
+#o-score{font-size:48px;color:#ffd84a}
+#skip{position:absolute;bottom:4%;width:100%;text-align:center;font-size:14px;opacity:.85;pointer-events:none}
+body:not([data-state=intro]) #skip{display:none}
 </style>
-<div id=hud>♥<meter aria-label="স্বাস্থ্য" max=100 value=100></meter>⚡<meter id=energy aria-label="শক্তি" max=100 value=100></meter></div><div id=stats><b id=count>◎ ০/৫</b> · <span id=clock>০:০০</span><br><span id=pace></span></div><button id=full aria-label="পুরো স্ক্রিন">⛶</button><div style="white-space:nowrap;position:absolute;top:max(24px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#123a3bc9;border-radius:18px;padding:4px 6px;pointer-events:none;font-size:14px">বাক্স <b id=total>০</b>/৮</div><div id=pointer hidden></div><button id=reset aria-label="আবার শুরু">↻</button><button id=pause aria-label="বিরতি">❚❚</button>
-<div id=note>লালুর হাট</div>
-<div id=stick><div id=knob></div></div><button id=rage>পাগলা ০%</button><div id=actions><button id=ram>গুঁতা</button><button id=kick>লাথি</button><button id=moo>হাম্বা</button><button id=run>দৌড়</button><button id=jump>লাফ</button></div>
-<div id=help>WASD / ↑↓←→ চলাফেরা　 Shift দৌড়　 Space লাফ　 F গুঁতা · K লাথি · H হাম্বা · R পাগলা</div>
-<div id=near></div><div id=finish hidden><section><h1 id=outcome></h1><p id=summary></p><button id=retry>আবার খেলো</button></section></div><script>
+<div id=lines></div><div id=danger></div><div id=pops></div>
+<div class="top run-only">
+ <div><button id=pause class=pill aria-label="বিরতি">❚❚</button><button id=mute class=pill aria-label="শব্দ">🔊</button></div>
+ <div id=board class=pill><div id=score>০</div><div id=meta></div></div>
+ <div id=chase class=pill><small>মালিক</small><div class=bar></div><span id=owner>🧔</span><span class=lalu>🐂</span></div>
+</div>
+<div id=combo class=run-only></div><div id=pagla hidden></div>
+<div id=hint hidden></div>
+<button id=jumpBtn class="ctl run-only">⬆ লাফ</button><button id=ram class="ctl run-only">🐂 গুঁতা</button>
+<div id=skip>ছুঁয়ে দিলে সরাসরি দৌড় শুরু</div>
+<div id=title class=screen><div class=card><h1>লালু পালাচ্ছে!</h1><p>হাট থেকে পালাও, মালিককে ফাঁকি দাও!<br>ঘাস খাও 🌿 বাক্স ভাঙো 📦 মরিচ খেয়ে পাগলা হও 🌶</p><p id=best></p><button id=play class=go>খেলো ▶</button><p id=keys>← → লেন · ↑ / Space লাফ · ↓ / F গুঁতা · P বিরতি</p></div></div>
+<div id=over class=screen hidden><div class=card><h1>ধরা পড়েছ!</h1><div id=o-score></div><p id=o-stats></p><p id=o-best></p><button id=again class=go>আবার দৌড়াও ↻</button></div></div>
+<div id=paused class=screen hidden><div class=card><h1>বিরতি</h1><button id=resume class=go>চালিয়ে যাও ▶</button></div></div>
+<script>

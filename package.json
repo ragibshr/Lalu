@@ -1,17 +1,12 @@
 {
   "name": "lalu",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "2.0.0",
+  "description": "লালু পালাচ্ছে! — a Bangla endless runner in the browser",
+  "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "bash build"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
-    "@sparticuz/chromium": "^158.0.1",
     "esbuild": "^0.28.2",
     "three": "^0.180.0"
   }
