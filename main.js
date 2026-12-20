@@ -367,7 +367,7 @@ const crowd=spawns.map(([x,z],i)=>{
  compact(torso)
  let sh=blob(root,0x885a31,0,.03,0,.58,.028,.43)
  root.scale.setScalar(i?1:1.14)
- return {root,torso,limbs,phase:i,pace:[4.15,3.65,3.9,3.62,4,3.9][i]}
+ return {root,torso,limbs,phase:i,pace:[3.55,3.05,3.25,3.02,3.35,3.25][i]}
 })
 // Shared shortest-path field around stalls, intact boxes and bales.
 const N=121,nav=new Int16Array(N*N),queue=new Int32Array(N*N)
@@ -496,6 +496,7 @@ function endGame(success){
 function chase(dt){
  if(won){endGame(true);return}
  if(!timer)return
+ if(timer<3){$("near").textContent="ধাওয়া শুরু হবে "+bn(Math.ceil(3-timer))+" সেকেন্ডে";return}
  routes()
  let closest=99,who=0
  crowd.forEach(({root,limbs,torso,pace},i)=>{
@@ -528,7 +529,7 @@ function chase(dt){
  let a=x-other.root.position.x,b=z-other.root.position.z,l=Math.hypot(a,b)
  if(l<1.1&&l>.001){dx+=a/l*(1.1-l);dz+=b/l*(1.1-l)}
  }
- let stride=dist>1.17&&timer>.65?Math.min(L,pace*dt):0
+ let stride=dist>1.17?Math.min(L,pace*dt):0
  if(free(x+dx*stride,z))p.x+=dx*stride
  if(free(p.x,z+dz*stride))p.z+=dz*stride
  let d=Math.atan2(dx,dz)-root.rotation.y
@@ -539,8 +540,8 @@ function chase(dt){
  for(let {leg,arm,s} of limbs){leg.rotation.x=s*swing;arm.rotation.x=dist<2.3?-1.3:-s*swing-.31}
  if(dist<closest){closest=dist;who=i}
  })
- let grabbing=!wild&&closest<1.87&&pos.y<.64
- caught=clamp(caught+dt*(grabbing?.68:-1.05),0,1)
+ let grabbing=!wild&&closest<1.55&&pos.y<.64
+ caught=clamp(caught+dt*(grabbing?.4:-1.4),0,1)
  let n=$('near'),q=crowd[who].root.position
  let bearing=Math.atan2(q.x-pos.x,pos.z-q.z)-yaw
  let arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(bearing*4/PI)%8+8)%8]

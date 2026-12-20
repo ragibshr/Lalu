@@ -16,7 +16,7 @@ with sync_playwright() as w:
    pts.append(dict(x=a['x']+a['width']/2,y=a['y']+a['height']*(.14 if j==0 else .5),id=j))
   session.send('Input.dispatchTouchEvent',dict(type='touchStart' if pts else 'touchEnd',touchPoints=pts))
  p.keyboard.press('Space')
- p.wait_for_selector('#retry',timeout=20000)
+ p.wait_for_selector('#retry',timeout=60000)
  print(p.inner_text('#outcome'),p.inner_text('#summary'))
  p.tap('#retry')
  assert p.is_hidden('#finish')
