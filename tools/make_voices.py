@@ -10,7 +10,9 @@ Only the Python standard library is used.
 """
 import base64, json, os, pathlib, sys, time, urllib.request, urllib.error, wave
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+HERE = pathlib.Path(__file__).resolve().parent
+# inside the repo (tools/) write to <repo>/voices; run on its own, write next to the script
+ROOT = HERE.parent if (HERE.parent / "src").exists() else HERE
 OUT = ROOT / "voices"
 
 # key -> (speaker voice, how it should sound, [lines]) — keys match src/voice.js
